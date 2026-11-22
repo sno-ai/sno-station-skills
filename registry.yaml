@@ -41,4 +41,5 @@ units:
   away-brief:                  {cat: H, tier: shipped}
   catch-report:                {cat: H, tier: shipped}
   charter:                     {cat: T, tier: shipped}
+  think-deeper:                {cat: T, tier: candidate}
   deliver:                     {cat: T, tier: shipped}
