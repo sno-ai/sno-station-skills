@@ -3,3 +3,30 @@
 set -Eeuo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 python3 "$HERE/text-check.py"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+ln -s -- "$(command -v sed)" "$tmp/sed"
+screen="$HERE/../cos-screen.sh"
+
+for flag in -h --help; do
+    status=0
+    out="$(PATH="$tmp" "$BASH" "$screen" "$flag" 2>"$tmp/stderr")" || status=$?
+    if [[ $status != 0 || -s "$tmp/stderr" || $'\n'$out == *$'\n#'* ||
+        $out != "cos-screen.sh — print what a PL's window shows RIGHT NOW, so a status answer to the"$'\n'* ||
+        $out != *$'\n'"EXIT: 0 at least one screen printed · 2 usage · 3 no window could be read (a line"$'\n'"starting NO WINDOW says why — that is a finding, not a failure to retry)." ||
+        $out == *'set -Eeuo pipefail'* || $out == *'REGISTRY='* ]]; then
+        printf 'cos-screen %s: unexpected help (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$flag" "$status" "$out" "$(<"$tmp/stderr")" >&2
+        exit 1
+    fi
+done
+
+status=0
+out="$(PATH="$tmp" "$BASH" "$screen" example-repo 2>"$tmp/stderr")" || status=$?
+if [[ $status != 2 || -n "$out" || $(<"$tmp/stderr") != 'cos-screen: tmux is required but not installed' ]]; then
+    printf 'cos-screen with target: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
+        "$status" "$out" "$(<"$tmp/stderr")" >&2
+    exit 1
+fi
+printf 'cos-screen: help and missing-tool checks pass\n'
