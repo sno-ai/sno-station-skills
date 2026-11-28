@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Text contract for the pl skill: the load-bearing rules must still be stated.
-# Reads only this payload's own SKILL.md, so a deployed copy tests itself.
+# Reads only this payload's own files, so a deployed copy tests itself.
 set -Eeuo pipefail
 
 selftest_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,5 +24,45 @@ missing = [name for name, phrase in rules.items() if phrase not in text]
 if missing:
     raise SystemExit(f"missing pl rules: {', '.join(missing)}")
 PY
+
+callsign="$selftest_dir/../callsign.sh"
+test_dir="$(mktemp -d)"
+trap 'rm -r -- "$test_dir"' EXIT
+mkdir -- "$test_dir/home" "$test_dir/blocked-home"
+touch -- "$test_dir/blocked-home/.local"
+
+check_usage() {
+    local home="$1" expected_status="$2" status=0
+    shift 2
+    HOME="$home" bash "$callsign" "$@" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne "$expected_status" || -s "$test_dir/stderr" ]]; then
+        printf 'callsign.sh %s: expected exit %s and empty stderr, got exit %s\n' "$*" "$expected_status" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+}
+
+for flag in -h --help; do
+    check_usage "$test_dir/home" 0 "$flag"
+    if grep -Eq '^(#|set -)' "$test_dir/stdout" ||
+        ! grep -Fxq 'callsign.sh — human-speakable agent callsigns + window self-labeling.' "$test_dir/stdout" ||
+        ! grep -Fxq 'State: single machine-wide ledger (append-only JSONL) shared by all runtimes.' "$test_dir/stdout"; then
+        printf 'callsign.sh %s: expected the complete, uncommented header\n' "$flag" >&2
+        exit 1
+    fi
+    home_contents="$(find "$test_dir/home" -mindepth 1 -print)"
+    if [[ -n "$home_contents" ]]; then
+        printf 'callsign.sh %s: created state under HOME\n' "$flag" >&2
+        exit 1
+    fi
+done
+
+cp -- "$test_dir/stdout" "$test_dir/help"
+check_usage "$test_dir/blocked-home" 0 --help
+cmp "$test_dir/help" "$test_dir/stdout"
+check_usage "$test_dir/home" 2
+cmp "$test_dir/help" "$test_dir/stdout"
+check_usage "$test_dir/home" 2 unknown-command
+cmp "$test_dir/help" "$test_dir/stdout"
 
 printf 'pl rule contract passed\n'

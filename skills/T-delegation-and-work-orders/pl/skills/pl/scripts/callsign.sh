@@ -25,6 +25,16 @@
 # State: single machine-wide ledger (append-only JSONL) shared by all runtimes.
 set -euo pipefail
 
+print_help() {
+  sed -n '2,/^set -euo pipefail$/p' -- "$0" | sed '$d;s/^# \{0,1\}//'
+}
+
+case "${1:-}" in
+  claim|release|transfer|list|title|banner) ;;
+  -h|--help) print_help; exit 0 ;;
+  *) print_help; exit 2 ;;
+esac
+
 STATE_DIR="$HOME/.local/state"
 LEDGER="$STATE_DIR/agent-callsigns.jsonl"
 LOCK="$LEDGER.lock"
@@ -344,12 +354,4 @@ cmd_banner() {
   printf '══════════════════════════════════════════════════════════\n'
 }
 
-case "${1:-}" in
-  claim)    shift; cmd_claim "$@" ;;
-  release)  shift; cmd_release "$@" ;;
-  transfer) shift; cmd_transfer "$@" ;;
-  list)     shift; cmd_list "$@" ;;
-  title)    shift; cmd_title "$@" ;;
-  banner)   shift; cmd_banner "$@" ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
-esac
+"cmd_$1" "${@:2}"
