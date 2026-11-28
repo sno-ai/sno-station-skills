@@ -65,4 +65,41 @@ cmp "$test_dir/help" "$test_dir/stdout"
 check_usage "$test_dir/home" 2 unknown-command
 cmp "$test_dir/help" "$test_dir/stdout"
 
+gate="$selftest_dir/../attempt-gate.sh"
+mkdir -- "$test_dir/gate-home"
+
+run_gate() {
+    local expected_status="$1" status=0
+    shift
+    HOME="$test_dir/gate-home" bash "$gate" "$@" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne "$expected_status" ]]; then
+        printf 'attempt-gate.sh %s: expected exit %s, got exit %s\n' "$*" "$expected_status" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+}
+
+for flag in -h --help; do
+    run_gate 0 "$flag"
+    if [[ -s "$test_dir/stderr" ]] || grep -q '^#' "$test_dir/stdout" ||
+        ! grep -Fxq "attempt-gate.sh — the circuit breaker's pre-send check, as a command that can refuse." "$test_dir/stdout" ||
+        ! grep -Fxq '  attempt-gate.sh check --slug <slug> --scan <file-or-dir> [--scan <...>]...' "$test_dir/stdout" ||
+        ! grep -Fxq 'exit 0 = allowed / counted · 3 = refused · 64 = bad usage · 65 = a scan path missing' "$test_dir/stdout"; then
+        printf 'attempt-gate.sh %s: expected the complete, uncommented header on stdout only\n' "$flag" >&2
+        exit 1
+    fi
+    if [[ -n "$(find "$test_dir/gate-home" -mindepth 1 -print)" ]]; then
+        printf 'attempt-gate.sh %s: created state under HOME\n' "$flag" >&2
+        exit 1
+    fi
+done
+
+cp -- "$test_dir/stdout" "$test_dir/gate-help"
+run_gate 64
+if [[ -s "$test_dir/stdout" ]] || ! cmp -s "$test_dir/gate-help" "$test_dir/stderr"; then
+    printf 'attempt-gate.sh with no arguments: expected the same uncommented header on stderr only\n' >&2
+    exit 1
+fi
+run_gate 64 unknown-subcommand
+
 printf 'pl rule contract passed\n'
