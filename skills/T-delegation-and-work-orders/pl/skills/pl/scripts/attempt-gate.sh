@@ -25,11 +25,14 @@
 # exit 0 = allowed / counted · 3 = refused · 64 = bad usage · 65 = a scan path missing
 set -Eeuo pipefail
 
-usage() {
-  sed -n '17,26p' "${BASH_SOURCE[0]}" >&2
+print_help() {
+  sed -n '2,/^set -Eeuo pipefail$/p' -- "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'
 }
 
-[[ $# -ge 1 ]] || { usage; exit 64; }
+case "${1:-}" in
+  -h|--help) print_help; exit 0 ;;
+esac
+[[ $# -ge 1 ]] || { print_help >&2; exit 64; }
 cmd="$1"; shift
 case "$cmd" in count|check) ;; *)
   printf 'attempt-gate: unknown subcommand %q (want: count | check)\n' "$cmd" >&2
