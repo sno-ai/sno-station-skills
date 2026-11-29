@@ -3,6 +3,13 @@
 # sno heartbeat --interval 4m --label gpu-<journey> -- bash "${PL_SKILL_DIR}/scripts/gpu-watch.sh" --journey <id> --tick-secs 240
 # Needs nvidia-smi and jq.
 # The heartbeat interval must equal --tick-secs; delete the printed state file when the phase closes.
+# Options and defaults:
+#   --journey <id>          journey label in the output [ - ]
+#   --tick-secs <seconds>   sampling interval; must equal the heartbeat interval [240]
+#   --grace-mins <minutes>  window before NEVER-STARTED when no sample was active [45]
+#   --stall-mins <minutes>  silence after activity that counts as STALL [20]
+#   --max-hours <hours>     window after which the watch reports WINDOW-ELAPSED [8]
+#   --gpus <list|all>       GPU indices to sample, comma separated [all]
 # Exit: 0 healthy/window elapsed; 3 active then stalled; 4 never active; 2 usage/probe error.
 # Samples and verdicts append to ai-doc/ACTIVE/PL/gpu-watch.jsonl.
 set -euo pipefail
