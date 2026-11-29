@@ -65,4 +65,38 @@ cmp "$test_dir/help" "$test_dir/stdout"
 check_usage "$test_dir/home" 2 unknown-command
 cmp "$test_dir/help" "$test_dir/stdout"
 
+attempt_gate="$selftest_dir/../attempt-gate.sh"
+for flag in -h --help; do
+    status=0
+    bash "$attempt_gate" "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]]; then
+        printf 'attempt-gate.sh %s: expected exit 0 and empty stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+    if grep -Eq '^(#|set -)' "$test_dir/stdout" ||
+        ! grep -Fxq "attempt-gate.sh — the circuit breaker's pre-send check, as a command that can refuse." "$test_dir/stdout" ||
+        ! grep -Fxq '  attempt-gate.sh count --slug <slug> --scan <file-or-dir> [--scan <...>]...' "$test_dir/stdout" ||
+        ! grep -Fxq 'exit 0 = allowed / counted · 3 = refused · 64 = bad usage · 65 = a scan path missing' "$test_dir/stdout"; then
+        printf 'attempt-gate.sh %s: expected the uncommented help header\n' "$flag" >&2
+        exit 1
+    fi
+done
+cp -- "$test_dir/stdout" "$test_dir/attempt-help"
+
+status=0
+bash "$attempt_gate" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] || ! cmp -s "$test_dir/attempt-help" "$test_dir/stderr"; then
+    printf 'attempt-gate.sh with no arguments: expected exit 64 and only the help text on stderr, got exit %s\n' "$status" >&2
+    exit 1
+fi
+
+status=0
+bash "$attempt_gate" unknown-command >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 64 || $(<"$test_dir/stderr") != 'attempt-gate: unknown subcommand unknown-command (want: count | check)' ]]; then
+    printf 'attempt-gate.sh unknown-command: expected exit 64 and the unknown-subcommand error, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stderr" >&2
+    exit 1
+fi
+
 printf 'pl rule contract passed\n'

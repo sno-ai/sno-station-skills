@@ -26,15 +26,19 @@
 set -Eeuo pipefail
 
 usage() {
-  sed -n '17,26p' "${BASH_SOURCE[0]}" >&2
+  sed -n '2,/^set -Eeuo pipefail$/p' -- "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'
 }
 
-[[ $# -ge 1 ]] || { usage; exit 64; }
-cmd="$1"; shift
-case "$cmd" in count|check) ;; *)
-  printf 'attempt-gate: unknown subcommand %q (want: count | check)\n' "$cmd" >&2
-  exit 64 ;;
+[[ $# -ge 1 ]] || { usage >&2; exit 64; }
+cmd="$1"
+case "$cmd" in
+  -h|--help) usage; exit 0 ;;
+  count|check) ;;
+  *)
+    printf 'attempt-gate: unknown subcommand %q (want: count | check)\n' "$cmd" >&2
+    exit 64 ;;
 esac
+shift
 
 slug=""
 scans=()
