@@ -30,3 +30,26 @@ if [[ $status != 2 || -n "$out" || $(<"$tmp/stderr") != 'cos-screen: tmux is req
     exit 1
 fi
 printf 'cos-screen: help and missing-tool checks pass\n'
+since="$HERE/../cos-since.sh"
+forbidden_options='set -uo pipefail'
+for flag in -h --help; do
+    status=0
+    out="$(env -u PL_SKILL_DIR PATH="$tmp" "$BASH" "$since" "$flag" 2>"$tmp/stderr")" || status=$?
+    if [[ $status != 0 || -s "$tmp/stderr" || $'\n'$out == *$'\n#'* ||
+        $out != "cos-since.sh — \"has anything moved since <time>?\" in one command."$'\n'* ||
+        $out != *$'\n'"Exit codes:  0 something moved · 1 nothing moved · 2 bad usage/paths." ||
+        $out == *"$forbidden_options"* ]]; then
+        printf 'cos-since %s: unexpected help (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$flag" "$status" "$out" "$(<"$tmp/stderr")" >&2
+        exit 1
+    fi
+done
+
+status=0
+out="$(env -u PL_SKILL_DIR PATH="$tmp" "$BASH" "$since" 2>"$tmp/stderr")" || status=$?
+if [[ $status != 2 || -n "$out" || $(<"$tmp/stderr") != 'usage: cos-since.sh <utc-stamp YYYYMMDDTHHMMSSZ> [repo-dir]' ]]; then
+    printf 'cos-since without arguments: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
+        "$status" "$out" "$(<"$tmp/stderr")" >&2
+    exit 1
+fi
+printf 'cos-since: help and no-argument checks pass\n'
