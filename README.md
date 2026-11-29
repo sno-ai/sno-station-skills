@@ -269,8 +269,7 @@ one skill or a small family that installs together. The full index with links is
 
 - **Truly independent.** The review runs in a fresh session with none of the author's
   conversation, and only an answer from another model vendor counts. There is no same-vendor
-  fallback: when no reviewer on another vendor answers, the review is refused and recorded as not
-  run.
+  fallback.
 - **Hunts what actually costs you.** It walks the ordinary path first, with the real inputs your
   system produces, before it spends a minute on exotic edge cases. Data loss, silent wrong
   results and broken main flows come first; style is not on the list.
