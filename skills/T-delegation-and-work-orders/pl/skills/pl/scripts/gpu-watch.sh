@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # gpu-watch.sh — one GPU-liveness sample per heartbeat tick.
 # sno heartbeat --interval 4m --label gpu-<journey> -- bash "${PL_SKILL_DIR}/scripts/gpu-watch.sh" --journey <id> --tick-secs 240
+#
+# Options:
+#   --journey ID          Journey identifier for state and logs (default: -).
+#   --tick-secs SECONDS   Heartbeat interval used to advance elapsed time (default: 240).
+#   --grace-mins MINUTES  Time to wait for first GPU activity before reporting never started (default: 45).
+#   --stall-mins MINUTES  Inactivity after GPU activity before reporting a stall (default: 20).
+#   --max-hours HOURS     Maximum monitoring window (default: 8).
+#   --gpus LIST           Comma-separated GPU indices or all (default: all).
+#
 # Needs nvidia-smi and jq.
 # The heartbeat interval must equal --tick-secs; delete the printed state file when the phase closes.
 # Exit: 0 healthy/window elapsed; 3 active then stalled; 4 never active; 2 usage/probe error.
