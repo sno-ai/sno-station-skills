@@ -506,6 +506,8 @@ check "review-backfill.sh prints clean help with -h and --help" case_help \
     review-backfill.sh 'review-backfill.sh [--since <YYYY-MM-DD>] [--dry-run]'
 check "review-findings.sh prints clean help with -h and --help" case_help \
     review-findings.sh 'review-findings.sh record <report.md> [--run <id>] [--scope <id>] [--kind <k>]'
+check "run-adversarial-review.sh prints clean help with -h and --help" case_help \
+    run-adversarial-review.sh 'run-adversarial-review.sh <file1> [<file2> ...]'
 
 # ---- 13. the report is kept somewhere durable, and the ledger points at it --
 # A finding written to /tmp can be lost.

@@ -93,6 +93,11 @@ set -uo pipefail
 # (stall/timeout/failure) to drive its own retry logic, so a nonzero status
 # from a single attempt must not abort the whole script.
 
+# Answer --help before any file, tool or ledger work: the header above is the usage.
+case "${1:-}" in
+    -h|--help) sed -n '2,/^$/p' "$0" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
+esac
+
 SKILL_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # REVIEW_KIND is validated here but its prompt is resolved AFTER the target list
