@@ -9,7 +9,7 @@
 #     fragile heredoc inline. A single `bash <script> <files>` call is reproducible.
 #   - Reviewer independence: the review runs in its own new session that has
 #     none of the caller's conversation. Only an answer from another vendor
-#     counts; exhausted candidates leave a refusal, never a same-vendor review.
+#     counts; exhausted candidates never fall back to a same-vendor review.
 #
 # Usage:
 #   run-adversarial-review.sh <file1> [<file2> ...]
