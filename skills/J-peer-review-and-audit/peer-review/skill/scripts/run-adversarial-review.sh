@@ -88,15 +88,21 @@
 #
 #   scripts/review-receipt.sh [--since <date|today|all>] [--journey <id>] [--check]
 
+if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+    {
+        IFS= read -r line
+        while IFS= read -r line && [[ "$line" == \#* ]]; do
+            line="${line#\#}"
+            printf '%s\n' "${line# }"
+        done
+    } < "${BASH_SOURCE[0]}"
+    exit 0
+fi
+
 set -uo pipefail
 # Deliberately no `set -e`: this script inspects nonzero exits from codex
 # (stall/timeout/failure) to drive its own retry logic, so a nonzero status
 # from a single attempt must not abort the whole script.
-
-# Answer --help before any file, tool or ledger work: the header above is the usage.
-case "${1:-}" in
-    -h|--help) sed -n '2,/^$/p' "$0" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
-esac
 
 SKILL_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
