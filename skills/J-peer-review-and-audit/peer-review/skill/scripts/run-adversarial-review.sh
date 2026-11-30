@@ -88,6 +88,17 @@
 #
 #   scripts/review-receipt.sh [--since <date|today|all>] [--journey <id>] [--check]
 
+if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+    {
+        IFS= read -r line
+        while IFS= read -r line && [[ "$line" == \#* ]]; do
+            line="${line#\#}"
+            printf '%s\n' "${line# }"
+        done
+    } < "${BASH_SOURCE[0]}"
+    exit 0
+fi
+
 set -uo pipefail
 # Deliberately no `set -e`: this script inspects nonzero exits from codex
 # (stall/timeout/failure) to drive its own retry logic, so a nonzero status
