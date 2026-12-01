@@ -56,6 +56,11 @@ ticks then arrive at the end of a turn and while the chat is idle. A Cursor CLI 
 into its pane. A print-mode run (`cursor-agent -p`) is resumed with each tick (`cursor-agent -p --resume
 <chat id>`); a run that exited non-zero is logged and resumed on the next tick. Say what each tick says.
 
+**Gemini (Antigravity CLI `agy` and Gemini CLI `gemini`) has no `Monitor` either.** `sno heartbeat` delivers
+each tick into the Gemini conversation that armed it: typed into its pane when it runs in tmux, otherwise by
+resuming it in print mode (`agy --conversation <id> -p`, `gemini -r <id> -p`). A failed delivery is logged
+and not retried. Say what each tick says.
+
 ## 1. Report every so often
 
 A long run you want progress from — training, an exam, a generation queue, a build.
