@@ -23,6 +23,7 @@ import { buildReport } from './report.ts';
 import { verdictCommand } from './adopt.ts';
 import { firstMessageRecall, installHooksPrint, lessonDetail, recall } from './recall.ts';
 import { cursorRecall, installCursorHooks } from './cursor.ts';
+import { geminiRecall, installGeminiHooks } from './gemini.ts';
 import type { Harness } from './identity.ts';
 import { readFileSync } from 'node:fs';
 
@@ -105,7 +106,7 @@ function executeHarvest(store: string, config: ReturnType<typeof defaultConfig>,
     initializeStore(store, config, state);
     atomicWrite(runLog, '');
     try {
-      if (backend instanceof RealBackend && existsSync(config.cursor_root)) seedLoopHomes(store, config, lines);
+      if (backend instanceof RealBackend) seedLoopHomes(store, config, lines);
       const result = harvest(store, config, state, user, now);
       sessionsRead = result.traces.length;
       lines = result.log;
@@ -215,12 +216,16 @@ function recallCommand(rest: string[]): CommandResult {
   const firstMessage = rest.includes('--first-message');
   const { opts } = parseFlags(rest.filter(arg => arg !== '--first-message'));
   const agent = opts.agent as Harness;
-  if (rest[0] === 'install') return installCursorHooks();
-  if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor'].includes(agent)) return { code: 2, lines: ['recall: --agent claude-code|codex|hermes|openclaw|cursor is required'] };
-  if (agent === 'cursor') {
+  if (rest[0] === 'install') {
+    const cursor = installCursorHooks();
+    const gemini = installGeminiHooks();
+    return { code: Math.max(cursor.code, gemini.code), lines: [...cursor.lines, ...gemini.lines] };
+  }
+  if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(agent)) return { code: 2, lines: ['recall: --agent claude-code|codex|hermes|openclaw|cursor|gemini is required'] };
+  if (agent === 'cursor' || agent === 'gemini') {
     let stdin = '';
     try { stdin = readFileSync(0, 'utf8'); } catch { /* no stdin available */ }
-    return cursorRecall(storePath(), firstMessage, stdin, listedHeartbeat);
+    return (agent === 'cursor' ? cursorRecall : geminiRecall)(storePath(), firstMessage, stdin, listedHeartbeat);
   }
   let session: string | undefined = opts.session;
   let cwd: string | undefined = opts.cwd;
@@ -257,7 +262,7 @@ function lessonCommand(rest: string[]): CommandResult {
   const { positional, opts } = parseFlags(rest);
   if (!positional.length) return { code: 2, lines: ['lesson: a lesson id is required'] };
   const agent = opts.agent as Harness | undefined;
-  if (agent && !['claude-code', 'codex', 'hermes', 'openclaw', 'cursor'].includes(agent)) return { code: 2, lines: ['lesson: --agent must be claude-code, codex, hermes, openclaw or cursor'] };
+  if (agent && !['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(agent)) return { code: 2, lines: ['lesson: --agent must be claude-code, codex, hermes, openclaw, cursor or gemini'] };
   return lessonDetail(storePath(), positional[0], { session: opts.session, cwd: opts.cwd, agent }, new Date());
 }
 

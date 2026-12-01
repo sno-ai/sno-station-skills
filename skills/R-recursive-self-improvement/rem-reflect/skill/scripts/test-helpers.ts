@@ -114,6 +114,8 @@ export function makeConfig(over: Partial<Config> & { claude_root: string; codex_
     openclaw_home: join(tmp('openclaw-home'), '.openclaw'),
     // Absent by default, as on a machine without Cursor.
     cursor_root: join(tmp('cursor-home'), '.cursor', 'projects'),
+    // Absent by default, as on a machine without Gemini.
+    gemini_root: join(tmp('gemini-home'), '.gemini'),
     project_names: over.project_names ?? {},
     time_zone: over.time_zone ?? 'UTC',
     ...over,
