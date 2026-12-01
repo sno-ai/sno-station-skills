@@ -37,21 +37,18 @@ export const commands = ['run', 'accept', 'reject', 'tbd', 'recall', 'lesson', '
 export const messages = {
   later: 'command not implemented',
   redacted: '[REDACTED]',
-  help: [
-    'Usage: sno rem-reflect <command> [options]',
-    '',
-    'Commands:',
-    '  run [--now <timestamp>] [--trigger timer|manual]',
-    '  accept <id>',
-    '  accept <lesson-id> --all-projects|--this-project',
-    '  reject <id>',
-    '  tbd <id>',
-    '  recall --agent claude-code|codex|hermes|openclaw|cursor [--first-message]',
-    '  recall install',
-    '  lesson <lesson-id> [--session <id>] [--agent <kind>] [--cwd <dir>]',
-    '  status',
-    '  install-hooks --print',
-  ].join('\n'),
+  help: `Usage: sno rem-reflect [command]
+  run [--now <timestamp>] [--trigger timer|manual]
+  accept <proposal-id|lesson-id>
+  accept <lesson-id> (--all-projects | --this-project)
+  reject <proposal-id|lesson-id>
+  tbd <proposal-id|lesson-id>
+  recall --agent claude-code|codex|hermes|openclaw [--first-message] [--session <id>] [--cwd <dir>]
+  recall --agent cursor [--first-message]
+  recall install
+  lesson <lesson-id> [--session <id>] --agent <kind> --cwd <dir>
+  status
+  install-hooks --print`,
 };
 
 export function isObject(value: unknown): value is Record<string, unknown> {
