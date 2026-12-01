@@ -59,7 +59,10 @@ into its pane. A print-mode run (`cursor-agent -p`) is resumed with each tick (`
 **Gemini (Antigravity CLI `agy` and Gemini CLI `gemini`) has no `Monitor` either.** `sno heartbeat` delivers
 each tick into the Gemini conversation that armed it: typed into its pane when it runs in tmux, otherwise by
 resuming it in print mode (`agy --conversation <id> -p`, `gemini -r <id> -p`). A failed delivery is logged
-and not retried. Say what each tick says.
+and not retried. Never arm it in the foreground: the shell tool then waits for the heartbeat's whole life, and
+Gemini CLI kills a foreground command after 300 seconds without output. In tmux, run the arm command with the shell
+tool's `is_background: true`. In print mode, start it as `setsid nohup sno heartbeat … &`: a plain
+background job is killed when the print run exits, before any tick. Say what each tick says.
 
 ## 1. Report every so often
 
