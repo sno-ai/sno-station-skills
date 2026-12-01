@@ -6,25 +6,29 @@
 #         (~/.local/state/codex-reviews/findings.jsonl).
 #   brief The page an agent hands to the user: both brains together, with examples and how to read them.
 #   self  Self-check: an agent's own words admitting an error in its own conversation, judged by that
-#         agent's own model (claude judges claude conversations, codex codex ones, cursor-agent cursor ones).
+#         agent's own model (claude judges claude conversations, codex codex ones, cursor-agent cursor ones,
+#         agy or else gemini Gemini ones).
 # Exit 0 printed, 1 when run could read neither record, 2 bad usage. Needs bash 4+ and jq, with GNU or BSD (macOS) date and find;
-# self also needs the claude, codex and/or cursor-agent command line.
+# self also needs the claude, codex, cursor-agent and/or agy or gemini command line.
 set -Eeuo pipefail
 
 usage() {
   local status="${1:-2}"
   cat >&"$((status == 0 ? 1 : 2))" <<'USAGE'
 usage: sno catch-report run  [--since 7d|12h|30m|<date>] [--stats FILE] [--findings FILE]
-       sno catch-report self  [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|both]
-                              [--claude-dir DIR] [--codex-dir DIR] [--cursor-dir DIR] [--stats FILE] [--list]
-       sno catch-report brief [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|both]
-                              [--claude-dir DIR] [--codex-dir DIR] [--cursor-dir DIR] [--stats FILE] [--findings FILE]
+       sno catch-report self  [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|gemini|both]
+                              [--claude-dir DIR] [--codex-dir DIR] [--cursor-dir DIR] [--gemini-dir DIR]
+                              [--stats FILE] [--list]
+       sno catch-report brief [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|gemini|both]
+                              [--claude-dir DIR] [--codex-dir DIR] [--cursor-dir DIR] [--gemini-dir DIR]
+                              [--stats FILE] [--findings FILE]
 run   reviews started, finished, refused and never finished; mutual-review findings per reviewer model; verdicts;
       findings the owner has ruled on; the five reviews with the most fix-now.
 self  finds the moments where an agent admitted its own error in its own conversation, asks that agent's own
       model whether the agent found it itself or was told, and prints the counts next to the mutual-review
-      numbers; --list also shows each moment with the verdict. It sends short excerpts of your conversations to your own claude, codex or cursor-agent (at most N, default 30).
-      --agent both reads Claude Code and Codex; --agent cursor reads Cursor.
+      numbers; --list also shows each moment with the verdict. It sends short excerpts of your conversations to your own claude, codex, cursor-agent, agy or gemini (at most N, default 30).
+      --agent both reads Claude Code and Codex; --agent cursor reads Cursor; --agent gemini reads Gemini
+      (Antigravity CLI and Gemini CLI, under --gemini-dir, default ~/.gemini).
 brief runs both measurements and prints one page for the user: the headline (what the two brains caught
       together), the second brain's numbers with the biggest catches quoted, the agents' own catches in their
       own words, and how to read the numbers. Same cost as self. Default cutoff 7d.
@@ -42,7 +46,7 @@ esac
 SINCE=7d LIMIT=30 AGENT=both LIST=0
 STATS="$HOME/.local/state/codex-review-stats.jsonl"
 FINDINGS="${FINDINGS_FILE:-$HOME/.local/state/codex-reviews/findings.jsonl}"
-CLAUDE_DIR="$HOME/.claude/projects" CODEX_DIR="$HOME/.codex/sessions" CURSOR_DIR="$HOME/.cursor/projects"
+CLAUDE_DIR="$HOME/.claude/projects" CODEX_DIR="$HOME/.codex/sessions" CURSOR_DIR="$HOME/.cursor/projects" GEMINI_DIR="$HOME/.gemini"
 while (( $# )); do
   case "$1" in
     --since) SINCE="${2:-}"; shift 2 ;;
@@ -54,12 +58,13 @@ while (( $# )); do
     --claude-dir) CLAUDE_DIR="${2:-}"; shift 2 ;;
     --codex-dir) CODEX_DIR="${2:-}"; shift 2 ;;
     --cursor-dir) CURSOR_DIR="${2:-}"; shift 2 ;;
+    --gemini-dir) GEMINI_DIR="${2:-}"; shift 2 ;;
     -h|--help) usage 0 ;;
     *) printf 'catch-report: unknown option %s\n' "$1" >&2; usage ;;
   esac
 done
 [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]] || { printf 'catch-report: --limit must be a positive number\n' >&2; usage; }
-[[ "$AGENT" =~ ^(claude|codex|cursor|both)$ ]] || { printf 'catch-report: --agent must be claude, codex, cursor or both\n' >&2; usage; }
+[[ "$AGENT" =~ ^(claude|codex|cursor|gemini|both)$ ]] || { printf 'catch-report: --agent must be claude, codex, cursor, gemini or both\n' >&2; usage; }
 
 # GNU date reads free text with -d. BSD date (macOS) has no -d, so there the same UTC instants come from
 # -v (relative), -j -f (a YYYY-MM-DD[ HH:MM[:SS]] date) and -r (epoch seconds).
@@ -187,6 +192,44 @@ ROWS_CODEX='
 ROWS_CURSOR='
   (.message.content[]? | select(.type == "text") | .text) as $t
   | if .role == "assistant" then {k: "A", t: $t} elif .role == "user" then {k: "U", t: $t} else empty end | . + {ts: null}'
+# Gemini rows, from a whole conversation file. Antigravity CLI (agy): the last copy of each step; USER_INPUT is the
+# user (its <USER_REQUEST> body), PLANNER_RESPONSE text is the agent, GENERIC steps are tool output, SYSTEM_MESSAGE
+# steps (hook injections) are dropped. Gemini CLI: a log replayed in order (a message record sets its id, $patch
+# updates it, $rewindTo drops it and every later one); <hook_context> and <session_context> blocks are not the
+# user's words. A one-shot Station run (first user words `[sno-oneshot]`, after agy's optional `/plan`) gives no rows.
+ROWS_GEMINI='
+  def text: if type == "string" then . elif type == "array" then map(.text? // empty) | join("\n") else "" end;
+  def tool($c; $failed): if $failed or ($c | test($failing; "i")) then {k: "F", t: $c[:300]} else {k: "T"} end;
+  (if any(.[]; has("step_index")) then
+     reduce (.[] | select(has("step_index"))) as $s ({}; .[$s.step_index | tostring] = $s) | [.[]] | sort_by(.step_index)
+     | map(.created_at as $ts
+       | if .type == "USER_INPUT" then {k: "U", t: ((.content // "") | (capture("<USER_REQUEST>\\n?(?<b>[\\s\\S]*?)\\n?</USER_REQUEST>").b // .))}
+         elif .type == "PLANNER_RESPONSE" and (.content | type) == "string" and .content != "" then {k: "A", t: .content}
+         elif .type == "GENERIC" then tool(.content // ""; false)
+         else empty end
+       | . + {ts: $ts})
+   else
+     reduce .[] as $r ({o: [], m: {}};
+       if ($r["$rewindTo"] | type) == "string" then (.o | index($r["$rewindTo"])) as $i
+         | if $i == null then {o: [], m: {}} else .o[$i:] as $gone | .o = .o[:$i] | .m |= delpaths([$gone[] | [.]]) end
+       elif ($r["$patch"] | type) == "object" then
+         reduce ([$r["$patch"]] + ($r["$patch"].updates // []) | .[] | select((.id | type) == "string")) as $p (.;
+           if .m | has($p.id) | not then .
+           else (if $p | has("content") then .m[$p.id].content = $p.content else . end)
+             | if ($p.toolCalls | type) == "array" and .m[$p.id].toolCalls then .m[$p.id].toolCalls |= map(. as $t
+                 | (first($p.toolCalls[] | select(.id == $t.id and has("result"))) // null) as $u | if $u then .result = $u.result else . end)
+               else . end end)
+       elif ($r.id | type) == "string" then (if .m | has($r.id) then . else .o += [$r.id] end) | .m[$r.id] = $r
+       else . end)
+     | .m as $m | [.o[] | $m[.]]
+     | map(.timestamp as $ts
+       | if .type == "user" then {k: "U", t: (.content | text | gsub("<(hook|session)_context>[\\s\\S]*?</(hook|session)_context>"; "") | gsub("^\\s+|\\s+$"; ""))} | select(.t != "")
+         elif .type == "gemini" then ((.content | text) as $t | if $t != "" then {k: "A", t: $t} else empty end),
+           (.toolCalls[]? | select(has("result")) | tool(.result | tostring; .status == "error"))
+         else empty end
+       | . + {ts: $ts})
+   end)
+  | if (map(select(.k == "U")) | first | .t // "") | test("^(/\\S+\\s+)?\\[sno-oneshot\\]") then empty else .[] end'
 PICK='
   . as $r
   | def failed_just_before($i): [range([$i - 10, 0] | max; $i)] | reverse
@@ -201,17 +244,24 @@ PICK='
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 : >"$work/all.jsonl"
-sessions_claude=0 sessions_codex=0 sessions_cursor=0
+sessions_claude=0 sessions_codex=0 sessions_cursor=0 sessions_gemini=0
 not_read_lines=()
 
 collect() { # <agent> <dir>
   local agent="$1" dir="$2" f rows
   [[ -d "$dir" ]] || { not_read_lines+=("not read: $agent conversations -> $dir does not exist (use --$agent-dir)"); return 0; }
-  local only=()
-  case "$agent" in claude) rows="$ROWS_CLAUDE" ;; codex) rows="$ROWS_CODEX" ;; cursor) rows="$ROWS_CURSOR"; only=(-path '*/agent-transcripts/*') ;; esac
+  local only=() whole=()
+  case "$agent" in
+    claude) rows="$ROWS_CLAUDE" ;;
+    codex) rows="$ROWS_CODEX" ;;
+    cursor) rows="$ROWS_CURSOR"; only=(-path '*/agent-transcripts/*') ;;
+    # Gemini rows need the whole file (-s): steps and messages are rewritten in place.
+    gemini) rows="$ROWS_GEMINI"; whole=(-s)
+      only=( \( -path '*/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl' -o -path '*/tmp/*/chats/session-*.jsonl' \) ) ;;
+  esac
   while IFS= read -r -d '' f; do
-    case "$agent" in claude) sessions_claude=$((sessions_claude + 1)) ;; codex) sessions_codex=$((sessions_codex + 1)) ;; cursor) sessions_cursor=$((sessions_cursor + 1)) ;; esac
-    jq -cR 'fromjson? // empty' -- "$f" 2>/dev/null | jq -c --arg failing "$FAILING" "$rows" 2>/dev/null | jq -s -c --arg admit "$ADMIT" --arg admit_zh "$ADMIT_ZH" --arg cut "$cutoff" --argjson per "$PER_SESSION" "$PICK" 2>/dev/null |
+    case "$agent" in claude) sessions_claude=$((sessions_claude + 1)) ;; codex) sessions_codex=$((sessions_codex + 1)) ;; cursor) sessions_cursor=$((sessions_cursor + 1)) ;; gemini) sessions_gemini=$((sessions_gemini + 1)) ;; esac
+    jq -cR 'fromjson? // empty' -- "$f" 2>/dev/null | jq ${whole[@]+"${whole[@]}"} -c --arg failing "$FAILING" "$rows" 2>/dev/null | jq -s -c --arg admit "$ADMIT" --arg admit_zh "$ADMIT_ZH" --arg cut "$cutoff" --argjson per "$PER_SESSION" "$PICK" 2>/dev/null |
       jq -c --arg agent "$agent" --arg file "$f" '. + {agent: $agent, file: $file}' >>"$work/all.jsonl" || true
   # The UTC suffix: BSD find (macOS) cannot read the T form and silently matches wrongly, and GNU find
   # would otherwise read the time as local.
@@ -222,6 +272,7 @@ case "$AGENT" in
   claude) collect claude "$CLAUDE_DIR" ;;
   codex) collect codex "$CODEX_DIR" ;;
   cursor) collect cursor "$CURSOR_DIR" ;;
+  gemini) collect gemini "$GEMINI_DIR" ;;
 esac
 total_cands="$(grep -c . "$work/all.jsonl" || true)"
 # Too many to judge: take LIMIT candidates spaced evenly over the whole list, so every conversation and both
@@ -251,9 +302,36 @@ Answer with exactly one word.
 SELF: the agent says or clearly shows that something it did earlier was wrong, it noticed this itself (by reading, testing or running something) with no user, reviewer or other agent pointing at it first, and is now fixing or redoing it.
 PROMPTED: a user, a reviewer or another agent pointed the error out first.
 NONE: anything else: routine progress (starting the next step, checking that something is in place, adding a planned check), a problem with the environment, an expected failure, or plain exploration."
-  local cli="$agent"; [[ "$agent" != cursor ]] || cli=cursor-agent   # `cursor` alone is the IDE launcher
+  local cli="$agent"
+  case "$agent" in
+    cursor) cli=cursor-agent ;;   # `cursor` alone is the IDE launcher
+    gemini) cli=gemini; ! command -v agy >/dev/null 2>&1 || cli=agy ;;   # Antigravity CLI first
+  esac
   if ! command -v "$cli" >/dev/null 2>&1; then printf 'MISSING\n' >"$work/verdict.$i"; return 0; fi
-  if [[ "$agent" == cursor ]]; then
+  if [[ "$agent" == gemini ]]; then
+    # Read-only plan mode from an empty folder, with SNO_MEMORY_CHILD=1 so Sno's own Gemini hooks do nothing.
+    # agy has no separate home, so its run stays among the user's conversations; the [sno-oneshot] start keeps
+    # it out of the next count. Gemini CLI runs in a throwaway home (removed with $work) holding only the login
+    # files and the settings without hooks.
+    local cwd="$work/gemini-cwd.$i" home="$work/gemini-home.$i"
+    mkdir -p "$cwd"
+    prompt="[sno-oneshot] $prompt"
+    if [[ "$cli" == agy ]]; then
+      # agy print mode reads stdin only as stream-json messages; its last line is the result.
+      out="$(cd -- "$cwd" && jq -nc --arg p "$prompt" '{event: "user", message: {content: $p}}' |
+        SNO_MEMORY_CHILD=1 timeout 180 agy --mode plan --input-format stream-json --output-format stream-json \
+          --settings "$(jq -nc --arg d "$cwd" '{trustedWorkspaces: [$d]}')" -p= 2>/dev/null |
+        tail -n 1 | jq -r '.result | select(.status == "SUCCESS") | .response' 2>/dev/null || true)"
+    else
+      mkdir -p "$home/.gemini"
+      cp -- "$HOME/.gemini/gemini-credentials.json" "$HOME/.gemini/google_accounts.json" "$HOME/.gemini/installation_id" \
+        "$home/.gemini/" 2>/dev/null || true
+      jq 'del(.hooks)' "$HOME/.gemini/settings.json" >"$home/.gemini/settings.json" 2>/dev/null || rm -f -- "$home/.gemini/settings.json"
+      out="$(cd -- "$cwd" && printf '%s' "$prompt" |
+        SNO_MEMORY_CHILD=1 GEMINI_CLI_HOME="$home" timeout 180 gemini -p ' ' -o json --skip-trust --approval-mode plan 2>/dev/null |
+        jq -r '.response // empty' 2>/dev/null || true)"
+    fi
+  elif [[ "$agent" == cursor ]]; then
     # cursor-agent has no flag to leave no session behind, so it runs with a throwaway home (removed with $work)
     # that holds only its login and install and fires none of the user's Cursor hooks, from an empty folder.
     # Prompt on stdin; --trust because a never-opened folder otherwise exits "Workspace Trust Required".
@@ -322,9 +400,9 @@ if [[ "$mode" == self ]]; then
   do_self
   for l in ${not_read_lines[@]+"${not_read_lines[@]}"}; do printf '%s\n' "$l"; done
   printf 'Self-check since %s UTC\n' "$cutoff"
-  printf 'Looked at: %s sessions (claude %s, codex %s, cursor %s)\n' "$((sessions_claude + sessions_codex + sessions_cursor))" "$sessions_claude" "$sessions_codex" "$sessions_cursor"
+  printf 'Looked at: %s sessions (claude %s, codex %s, cursor %s, gemini %s)\n' "$((sessions_claude + sessions_codex + sessions_cursor + sessions_gemini))" "$sessions_claude" "$sessions_codex" "$sessions_cursor" "$sessions_gemini"
   (( sessions_cursor == 0 )) || printf '%s\n' "Cursor conversations carry no per-message times: every moment of a Cursor conversation updated in this period is counted, including its older history."
-  for a in "${!missing_agents[@]}"; do cmd="$a"; [[ "$a" != cursor ]] || cmd=cursor-agent; printf 'not judged: %s -> the %s command is not installed, so its moments cannot be judged\n' "$a" "$cmd"; done
+  for a in "${!missing_agents[@]}"; do cmd="$a"; [[ "$a" != cursor ]] || cmd=cursor-agent; [[ "$a" != gemini ]] || cmd='agy or gemini'; printf 'not judged: %s -> the %s command is not installed, so its moments cannot be judged\n' "$a" "$cmd"; done
   printf 'Candidate moments (an agent reacting to a failure or admitting an error): %s; judged: %s%s\n' "$total_cands" "$judged_n" "$( (( total_cands > LIMIT )) && printf ' (limit %s)' "$LIMIT" || true)"
   printf '  found by the agent itself: %s\n' "$self_n"
   printf '  pointed out by the user or a reviewer: %s\n' "$prompted_n"
@@ -441,4 +519,4 @@ printf -- "- Must-fix means the reviewing model's own label for a problem caused
 printf -- '- The self-check counts moments, not distinct bugs: one mistake can show up in several things an agent said. It counts what an agent said out loud after a failure or in a known admission, as judged by its own model; quiet fixes are not seen and the model can be wrong. Check any number with: sno catch-report self --since %s --list\n' "$SINCE"
 (( sessions_cursor == 0 )) || printf -- '- %s\n' "Cursor conversations carry no per-message times: every moment of a Cursor conversation updated in this period is counted, including its older history."
 printf -- '- The records do not say who wrote the code; %s of %s new findings are still undecided, so nobody has ruled them real or false.\n' "$unrul" "$fnew"
-printf 'Read from %s conversations and %s reviews on this machine.\n' "$((sessions_claude + sessions_codex + sessions_cursor))" "${reviews:-0}"
+printf 'Read from %s conversations and %s reviews on this machine.\n' "$((sessions_claude + sessions_codex + sessions_cursor + sessions_gemini))" "${reviews:-0}"

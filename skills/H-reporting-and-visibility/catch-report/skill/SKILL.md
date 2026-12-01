@@ -22,7 +22,7 @@ claim from records already on this machine. It changes nothing.
   was told. It then prints the two side by side.
 
 Prerequisites: bash 4+, GNU date, find and grep, and jq. `self` also needs the `claude` and/or `codex` command
-line, logged in.
+line (`cursor-agent` for Cursor, `agy` or `gemini` for Gemini), logged in.
 
 ## Use
 
@@ -34,7 +34,11 @@ line, logged in.
    `--agent claude` or `--agent codex` narrows it. `--agent cursor` reads Cursor's conversations
    (`~/.cursor/projects/*/agent-transcripts`) instead and has `cursor-agent` judge them; Cursor transcripts hold no
    tool output, so only its spoken admissions count there, and no per-message times, so a Cursor conversation updated in
-   the period counts with its whole history.
+   the period counts with its whole history. `--agent gemini` reads Gemini's conversations under `~/.gemini`
+   (`--gemini-dir`): Antigravity CLI transcripts (`antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`)
+   and Gemini CLI chats (`tmp/*/chats/session-*.jsonl`), and has `agy` judge them, or `gemini` when agy is not
+   installed, read-only in plan mode. agy keeps its judging runs among the user's conversations, marked as one-shot
+   runs that later counts skip.
 2. Hand the page to the user as printed, headline first, in English: do not translate it or re-word it. Keep every number and the plausible range exactly as
    printed, keep the quotes, and keep the "How to read this" notes. Do not round up, do not add a claim the page
    does not make, and do not say the findings are "real problems" or whose work was wrong: the records hold no
