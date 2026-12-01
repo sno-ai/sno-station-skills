@@ -12,6 +12,9 @@ requires:
 
 # heartbeat
 
+**Gemini:** arm as the paragraph starting "Gemini (Antigravity CLI" below says; it has no `Monitor`, so skip the
+`Monitor` calls in the examples.
+
 Use the `sno heartbeat` command installed by `sno setup`. This skill supplies
 instructions, not a program copy. If the command names a missing prerequisite, install
 that tool and retry. On macOS install Homebrew `coreutils` (GNU `timeout`, `tail` and `mv`) and
@@ -61,8 +64,9 @@ each tick into the Gemini conversation that armed it: typed into its pane when i
 resuming it in print mode (`agy --conversation <id> -p`, `gemini -r <id> -p`). A failed delivery is logged
 and not retried. Never arm it in the foreground: the shell tool then waits for the heartbeat's whole life, and
 Gemini CLI kills a foreground command after 300 seconds without output. In tmux, run the arm command with the shell
-tool's `is_background: true`. In print mode, start it as `setsid nohup sno heartbeat … &`: a plain
-background job is killed when the print run exits, before any tick. Say what each tick says.
+tool's `is_background: true`. In print mode, start it exactly as `setsid nohup sno heartbeat … >/dev/null 2>&1 & sleep 3`:
+`setsid nohup` survives the print run's exit, the redirect lets the shell call return at once, and the `sleep`
+keeps the shell alive while the heartbeat finds the conversation that armed it. Say what each tick says.
 
 ## 1. Report every so often
 
