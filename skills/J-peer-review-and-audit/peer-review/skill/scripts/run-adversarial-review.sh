@@ -419,7 +419,8 @@ within_cap_window() {
 # Line shapes (one JSON object per line, appended with a single printf so that
 # parallel reviewers cannot interleave a partial write):
 #   event=start    dispatch happened. No `outcome` key.
-#   event=refused  nothing ran: cap reached, journey contract unmet, no slot.
+#   event=refused  nothing ran: cap reached, journey contract unmet, no slot,
+#                  no reviewer from another vendor, author's model unknown.
 #                  No `outcome` key.
 #   event=end      the review finished, well or badly. Carries `outcome`.
 # Only `end` lines carry `outcome`, which is
