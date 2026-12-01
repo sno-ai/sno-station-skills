@@ -41,6 +41,15 @@ test('running with no arguments prints the usage and exits 0; an unknown command
   assert.equal(harness.run(['nonsense']).status, 2);
 });
 
+test('--help shows command flags and exits 0', () => {
+  const { run } = commandHarness(makeStore(fixtureConfig()));
+  const help = run(['--help']);
+  assert.equal(help.status, 0, help.stderr);
+  for (const flag of ['--agent', '--print', '--all-projects', '--this-project']) {
+    assert.ok(help.stdout.includes(flag), `missing ${flag} in help output`);
+  }
+});
+
 test('verdict command refuses values outside accept, reject, and tbd', () => {
   const store = makeStore(fixtureConfig());
   const result = verdictCommand(store, 'Parked', '20260908-0000/codex');
