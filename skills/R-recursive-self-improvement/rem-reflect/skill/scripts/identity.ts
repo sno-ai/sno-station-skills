@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { isObject, paths } from './config.ts';
 import { atomicWrite } from './store.ts';
 
-export type Harness = 'claude-code' | 'codex' | 'hermes' | 'openclaw' | 'cursor';
+export type Harness = 'claude-code' | 'codex' | 'hermes' | 'openclaw' | 'cursor' | 'gemini';
 export interface Identity {
   user_id: string;
   project_id: string;
