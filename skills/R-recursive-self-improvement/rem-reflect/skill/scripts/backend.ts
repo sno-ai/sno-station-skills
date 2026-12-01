@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isObject } from './config.ts';
@@ -9,8 +9,9 @@ import type { Config } from './config.ts';
 import { message } from './text.ts';
 import type { Harness } from './identity.ts';
 import { CeilingReached, ceilings } from './session.ts';
+import { onPath } from './gemini.ts';
 
-export type Cli = 'claude' | 'codex' | 'hermes' | 'openclaw' | 'cursor';
+export type Cli = 'claude' | 'codex' | 'hermes' | 'openclaw' | 'cursor' | 'gemini';
 // `kind` records the call role without inferring it from the prompt shape.
 export interface SpawnRequest { cli: Cli; model?: string; provider?: string; cwd: string; input: string; kind?: 'labeler' | 'model' | 'preflight' }
 export interface Backend {
@@ -33,9 +34,30 @@ function killGroup(pid: number | undefined): void {
   try { process.kill(-pid, 'SIGKILL'); } catch { /* the group is already gone */ }
 }
 
-// Only Cursor needs a temporary home; the other agents keep the mainline login mechanism.
+// Only Cursor and Gemini CLI need a temporary home; the other agents keep the mainline login mechanism.
 export function seedLoopHomes(store: string, config: Config, log: string[]): void {
   if (existsSync(config.cursor_root)) seedCursorHome(join(store, '.loop-home', 'cursor'), log);
+  // Only when the run will use Gemini CLI: with agy installed the copied login would never be used.
+  if (existsSync(config.gemini_root) && !onPath('agy')) seedGeminiHome(config.gemini_root, join(store, '.loop-home', 'gemini', '.gemini'), log);
+}
+
+// The build contract's isolated Gemini CLI home (GEMINI_CLI_HOME), measured to answer: copies of the login files and
+// the settings without their hooks, so none of the user's Gemini CLI hooks fire and no transcript lands in ~/.gemini.
+function seedGeminiHome(source: string, target: string, log: string[]): void {
+  mkdirSync(target, { recursive: true, mode: 0o700 });
+  for (const name of ['gemini-credentials.json', 'google_accounts.json', 'installation_id']) {
+    if (!existsSync(join(source, name))) { rmSync(join(target, name), { force: true }); continue; }
+    copyFileSync(join(source, name), join(target, name));
+    chmodSync(join(target, name), 0o600);
+  }
+  if (!existsSync(join(source, 'gemini-credentials.json'))) log.push(message('credentialMissing', { cli: 'gemini', path: join(source, 'gemini-credentials.json') }));
+  const userSettings = join(source, 'settings.json');
+  const isolatedSettings = join(target, 'settings.json');
+  let settings: unknown = {};
+  try { settings = existsSync(userSettings) ? JSON.parse(readFileSync(userSettings, 'utf8')) : {}; }
+  catch (error) { log.push(`gemini settings ${userSettings} unreadable: ${String(error)}; the isolated home has none`); }
+  const { hooks: _hooks, ...rest } = isObject(settings) ? settings : {};
+  writeFileSync(isolatedSettings, `${JSON.stringify(rest)}\n`, { mode: 0o600 });
 }
 
 // The build contract's isolated Cursor home, measured to fire none of the user's Cursor hooks and to keep the run's
@@ -88,6 +110,7 @@ export class RealBackend implements Backend {
   // traces and pages (hundreds of KB) and one argv element is capped at 128 KB on Linux (E2BIG).
   // `claude -p` with no positional prompt reads stdin; `codex exec -` reads stdin.
   spawn({ cli, model, provider, cwd, input }: SpawnRequest): { stdout: string } {
+    if (cli === 'gemini') return this.spawnGemini(model, cwd, input);
     const stationAgent = cli === 'hermes' || cli === 'openclaw';
     if (stationAgent) input = `[sno-oneshot] Station one-shot run, not a user session.\n${input}`;
     const args = cli === 'claude' ? ['-p', '--output-format', 'text', '--allowedTools', 'Read,Grep,Glob', ...this.isolation(cli)]
@@ -137,5 +160,35 @@ export class RealBackend implements Backend {
     const stdout = parts.map(part => typeof part.text === 'string' ? part.text : '').filter(Boolean).join('\n');
     if (!stdout) throw new BackendError('labeler-invalid-response', 'openclaw: empty answer');
     return { stdout };
+  }
+  // Gemini, read-only plan mode, prompt on stdin, both runtimes marked so our hooks and the next harvest skip the run.
+  // agy (preferred when installed) has no isolated home: it reads stdin only as stream-json and keeps the run in the
+  // real ~/.gemini; Gemini CLI runs in the isolated home seeded above.
+  private spawnGemini(model: string | undefined, cwd: string, prompt: string): { stdout: string } {
+    const agy = onPath('agy');
+    const marked = `[sno-oneshot] Station one-shot run, not a user session.\n${prompt}`;
+    const args = agy ? ['--mode', 'plan', '--input-format', 'stream-json', '--output-format', 'stream-json',
+      '--settings', JSON.stringify({ trustedWorkspaces: [cwd] }), '-p=']
+      : ['-p', ' ', '-o', 'json', '--skip-trust', '--approval-mode', 'plan'];
+    if (model) args.push('--model', model);
+    const env: NodeJS.ProcessEnv = { ...process.env, SNO_MEMORY_CHILD: '1',
+      ...(!agy && this.loopHomeBase ? { GEMINI_CLI_HOME: join(this.loopHomeBase, 'gemini') } : {}) };
+    const options = { cwd, env, encoding: 'utf8', timeout: this.perCallMs, killSignal: 'SIGKILL', detached: true,
+      stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024,
+      input: agy ? `${JSON.stringify({ event: 'user', message: { content: marked } })}\n` : marked,
+    } satisfies SpawnSyncOptionsWithStringEncoding & { detached: boolean };
+    const child = spawnSync(agy ? 'agy' : 'gemini', args, options);
+    killGroup(child.pid);
+    if (child.error) {
+      if (isObject(child.error) && child.error.code === 'ETIMEDOUT') throw new CeilingReached('per-call-timeout');
+      throw new BackendError('labeler-unavailable', isObject(child.error) && typeof child.error.code === 'string' ? child.error.code : String(child.error));
+    }
+    if (child.status !== 0) throw new BackendError('labeler-unavailable', `exit ${child.status}: ${(child.stderr ?? '').trim().split('\n')[0].slice(0, 200)}`);
+    let answer: unknown;
+    try { answer = JSON.parse(agy ? child.stdout.trim().split('\n').at(-1) ?? '' : child.stdout); }
+    catch { throw new BackendError('labeler-invalid-response', `${agy ? 'agy' : 'gemini'}: output is not JSON`); }
+    const result = agy && isObject(answer) && answer.event === 'result' && isObject(answer.result) && answer.result.status === 'SUCCESS' ? answer.result : !agy ? answer : undefined;
+    if (!isObject(result) || typeof result.response !== 'string') throw new BackendError('labeler-invalid-response', `${agy ? 'agy' : 'gemini'}: no successful response`);
+    return { stdout: result.response };
   }
 }
