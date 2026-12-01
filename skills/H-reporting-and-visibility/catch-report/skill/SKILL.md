@@ -35,7 +35,7 @@ line (`cursor-agent` for Cursor, `agy` or `gemini` for Gemini), logged in.
    (`~/.cursor/projects/*/agent-transcripts`) instead and has `cursor-agent` judge them; Cursor transcripts hold no
    tool output, so only its spoken admissions count there, and no per-message times, so a Cursor conversation updated in
    the period counts with its whole history. `--agent gemini` reads Gemini's conversations under `~/.gemini`
-   (`--gemini-dir`): Antigravity CLI transcripts (`antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`)
+   (`--gemini-dir`): Antigravity CLI transcripts (`antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl`)
    and Gemini CLI chats (`tmp/*/chats/session-*.jsonl`), and has `agy` judge them, or `gemini` when agy is not
    installed, read-only in plan mode. agy keeps its judging runs among the user's conversations, marked as one-shot
    runs that later counts skip.
