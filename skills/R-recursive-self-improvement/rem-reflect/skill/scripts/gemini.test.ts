@@ -26,16 +26,21 @@ function writeLines(path: string, rows: unknown[], mtimeMs: number): string {
   return path;
 }
 
-function agyTranscript(root: string, id: string, request: string, mtimeMs: number): string {
-  return writeLines(join(root, 'antigravity-cli', 'brain', id, '.system_generated', 'logs', 'transcript.jsonl'), [
-    { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-01T05:31:06Z',
-      content: `<USER_REQUEST>\n${request}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-01T05:31:06Z.\n</ADDITIONAL_METADATA>` },
+// agy writes each conversation twice: transcript_full.jsonl as is, and transcript.jsonl with every long step cut to
+// about 4 KB (measured on a real agy run: a long request loses its closing </USER_REQUEST>).
+function agyTranscript(root: string, id: string, request: string, mtimeMs: number,
+  wrapped: string = `<USER_REQUEST>\n${request}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-01T05:31:06Z.\n</ADDITIONAL_METADATA>`): string {
+  const steps = [
+    { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-01T05:31:06Z', content: wrapped },
     { step_index: 1, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', status: 'DONE', created_at: '2026-12-01T05:31:06Z', content: 'injected by a SessionStart hook' },
     { step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-01T05:31:07Z', model: 'gemini-4-hydrogen-high',
       tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm test' } }] },
     { step_index: 3, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: '2026-12-01T05:31:09Z', content: 'Command exited with code 1.\nFAIL parser.test.ts' },
     { step_index: 4, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-01T05:31:12Z', content: 'The parser test fails; fixing the import.' },
-  ], mtimeMs);
+  ];
+  const logs = join(root, 'antigravity-cli', 'brain', id, '.system_generated', 'logs');
+  writeLines(join(logs, 'transcript.jsonl'), steps.map(step => 'content' in step ? { ...step, content: step.content.slice(0, 4096) } : step), mtimeMs);
+  return writeLines(join(logs, 'transcript_full.jsonl'), steps, mtimeMs);
 }
 
 function cliTranscript(root: string, id: string, mtimeMs: number): string {
@@ -68,9 +73,10 @@ test('harvest collects agy and Gemini CLI conversations in the shared shape and 
   const profile = process.env.SNO_PROFILE_DIR ?? '';
   const now = new Date('2026-12-02T12:00:00Z');
   agyTranscript(config.gemini_root, 'agy-conv', 'Fix the parser test', now.getTime() - DAY);
-  agyTranscript(config.gemini_root, 'agy-oneshot', '/plan [sno-oneshot] Station one-shot run, not a user session.\nLabel this', now.getTime() - DAY);
-  // transcript_full.jsonl beside transcript.jsonl is the same conversation and is not read twice.
-  writeLines(join(config.gemini_root, 'antigravity-cli', 'brain', 'agy-conv', '.system_generated', 'logs', 'transcript_full.jsonl'), [], now.getTime() - DAY);
+  // A Station labeling run: a long prompt behind the one-shot marker, so the cut copy has no closing tag.
+  agyTranscript(config.gemini_root, 'agy-oneshot', `/plan [sno-oneshot] Station one-shot run, not a user session.\n${'label this session. '.repeat(400)}`, now.getTime() - DAY);
+  // Even a request whose wrapper is never closed is recognised as a one-shot run.
+  agyTranscript(config.gemini_root, 'agy-oneshot-unclosed', '', now.getTime() - DAY, '<USER_REQUEST>\n[sno-oneshot] Station one-shot run, not a user session.\nReview');
   cliTranscript(config.gemini_root, 'cli-session-1', now.getTime() - DAY);
   writeConversation(profile, 'agy-conv', checkout);
   const store = tmp('store');
