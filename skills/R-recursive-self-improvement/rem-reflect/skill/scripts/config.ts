@@ -11,6 +11,7 @@ export interface Config {
   claude_root: string;
   codex_root: string;
   cursor_root: string;
+  gemini_root: string;
   project_names: Record<string, string>;
   time_zone: string;
 }
@@ -99,6 +100,7 @@ export function defaultConfig(home: string = homedir()): Config {
     claude_root: join(claude_home, 'projects'),
     codex_root: join(codex_home, 'sessions'),
     cursor_root: join(home, '.cursor', 'projects'),
+    gemini_root: join(home, '.gemini'),
     project_names: {},
     time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
@@ -123,6 +125,11 @@ export function validateConfig(value: unknown): Config {
   if (value.cursor_root !== undefined) {
     if (typeof value.cursor_root !== 'string' || !isAbsolute(value.cursor_root)) throw new Error('config.json: cursor_root must be absolute');
     result.cursor_root = value.cursor_root;
+  }
+  // Stores written before Gemini support have no gemini_root.
+  if (value.gemini_root !== undefined) {
+    if (typeof value.gemini_root !== 'string' || !isAbsolute(value.gemini_root)) throw new Error('config.json: gemini_root must be absolute');
+    result.gemini_root = value.gemini_root;
   }
   if (!isObject(value.project_names)) throw new Error('config.json: invalid project_names');
   for (const [directory, name] of Object.entries(value.project_names)) {
