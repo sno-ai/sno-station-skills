@@ -139,9 +139,9 @@ Read the relevant layers file (`references/code-layers.md` or `references/doc-la
 
 `high` is the default effort for Codex review passes, including reviews before merging. Use a different `CODEX_EFFORT` only when the caller explicitly requests it.
 
-`REVIEW_CALLER` names the current executing agent: `claude-code`, `codex`, `hermes`, `openclaw` or `cursor`; other values exit 5. Do not use the agent that originally delegated the task. When unset, detection reads the caller's Reach seat (`SNO_REACH_ADDR`, `seat.json` launch command `runtime`), then the nearest known ancestor process, then `CURSOR_AGENT`, `CODEX_THREAD_ID` and `CLAUDECODE` in that order, then defaults to `claude-code`. Seat and process detection precede markers because a child agent can inherit its parent's markers. A seat's `claude` command maps to `claude-code`; `cursor-agent` maps to `cursor`.
+`REVIEW_CALLER` names the current executing agent: `claude-code`, `codex`, `hermes`, `openclaw`, `cursor` or `gemini`; other values exit 5. Do not use the agent that originally delegated the task. When unset, detection reads the caller's Reach seat (`SNO_REACH_ADDR`, `seat.json` launch command `runtime`), then the nearest known ancestor process, then `CURSOR_AGENT`, `CODEX_THREAD_ID` and `CLAUDECODE` in that order, then defaults to `claude-code`. Seat and process detection precede markers because a child agent can inherit its parent's markers. A seat's `claude` command maps to `claude-code`; `cursor-agent` maps to `cursor`; `agy` (Antigravity CLI) and `gemini` (Gemini CLI) map to `gemini`.
 
-For Hermes, OpenClaw or Cursor without a Reach seat, set `REVIEW_AUTHOR_MODEL` to your current model, including its provider when needed (for example `REVIEW_CALLER=hermes REVIEW_AUTHOR_MODEL=openai/gpt-model`). With a seat, the pick reads that seat's current model/provider instead. If the author model/vendor cannot be determined, the script refuses with exit 2 and records that no review ran; it never guesses. Claude Code and Codex have fixed vendors, Anthropic and OpenAI.
+For Hermes, OpenClaw or Cursor without a Reach seat, set `REVIEW_AUTHOR_MODEL` to your current model, including its provider when needed (for example `REVIEW_CALLER=hermes REVIEW_AUTHOR_MODEL=openai/gpt-model`). With a seat, the pick reads that seat's current model/provider instead. If the author model/vendor cannot be determined, the script refuses with exit 2 and records that no review ran; it never guesses. Claude Code, Codex and Gemini have fixed vendors, Anthropic, OpenAI and Google.
 
 When the work under review was written by another agent — for example a Codex coder you dispatched, or an executor whose result you are auditing — also set `REVIEW_AUTHOR` to that agent's harness. It defaults to `REVIEW_CALLER`. It only labels who wrote the work in the uploaded review count; it never changes which reviewer runs.
 
@@ -151,6 +151,7 @@ When the work under review was written by another agent — for example a Codex 
 - Hermes reviewer: `hermes chat --query-file <prompt> --oneshot -Q --ignore-user-config --ignore-rules [-m <model> --provider <provider>]`. The printed `session_id` is used with `sno rotate-agent-answer-provider --agent hermes --session <id>` to confirm the actual answering vendor.
 - OpenClaw reviewer: `openclaw agent --agent main --session-id sno-oneshot-<unique-id> --model <provider/model> --message-file <prompt> --json`. Review text comes from the JSON payloads; the answer provider is read using `--agent openclaw --session-key agent:main:explicit:sno-oneshot-<unique-id>`.
 - Cursor reviewer: set `REVIEW_REVIEWER=cursor` to run `cursor-agent -p --trust --mode ask --output-format json` on Cursor's default model with the review text on stdin, in a throwaway home holding only the Cursor login and install and from an empty folder, so no Cursor hook fires and nothing reaches memory. The watchdog kills its whole process group. On macOS it needs the desktop session; over SSH a locked login keychain fails with `Cursor CLI login unreadable (keychain locked)`. Its answering vendor must differ from the author's vendor.
+- Gemini reviewer: set `REVIEW_REVIEWER=gemini` (vendor Google) to run Gemini's default model read-only in plan mode, from an empty folder, with `SNO_MEMORY_CHILD=1` so Sno's own Gemini hooks do nothing. With `agy` on PATH: `agy --mode plan --input-format stream-json --output-format stream-json --settings '{"trustedWorkspaces":[<folder>]}' -p=` with the review text as one stream-json message on stdin; agy has no separate home, so the run is kept among the user's Antigravity conversations, marked `[sno-oneshot]`. Otherwise `gemini -p ' ' -o json --skip-trust --approval-mode plan` with the text on stdin, in a throwaway `GEMINI_CLI_HOME` holding only the login files and the settings without hooks.
 - Every prompt starts with `[sno-oneshot] Station one-shot run, not a user session.` Hermes ignores user configuration/rules; OpenClaw's Station session key lets its memory plugin skip capture/injection. Payloads travel by stdin/file, not a large shell argument. All runners remove caller session markers.
 
 **Choose the wave size; do not inherit it.** `MAX_FILES_PER_WAVE` decides how many files one
@@ -281,7 +282,7 @@ Findings are classified by causality × delivery impact: `fix-now` (caused by th
 **File(s)**: [list]
 **Iterations**: [count]
 **Issues**: [initial] -> [final] ([fixed] fixed)
-**Source**: adversarial-review script, reviewer <claude-code|codex|hermes|openclaw|cursor-agent>, cross-vendor (authoritative)
+**Source**: adversarial-review script, reviewer <claude-code|codex|hermes|openclaw|cursor-agent|gemini>, cross-vendor (authoritative)
 
 ### Reviewer Findings
 

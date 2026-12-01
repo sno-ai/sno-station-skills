@@ -70,6 +70,8 @@ cat > "$ROOT/obsbin/sno" <<'OBS'
 if [[ "${1:-}" == subscription-quota-check ]]; then
     if [[ "${REVIEW_REVIEWER:-}" == cursor ]]; then
         printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"cursor","provider":"openai","vendor":"openai"}]}'
+    elif [[ "${REVIEW_REVIEWER:-}" == gemini ]]; then
+        printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"gemini","vendor":"google"}]}'
     elif [[ "$*" == *'--from cursor'* ]]; then
         if [[ "${STUB_CODEX_LOGIN_RC:-0}" == 0 ]]; then
             printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"claude-code","vendor":"anthropic"},{"agent":"codex","vendor":"openai"}]}'
@@ -335,6 +337,79 @@ case_cursor_reviewer_error() {
     [[ "$rc" -eq 2 ]] && has '"outcome":"failed"' && [[ ! -s "$OBSERVE_LOG" ]]
 }
 check "a Cursor answer marked is_error is a failed review, not a report" case_cursor_reviewer_error
+
+# ---- Gemini: detected from its process, and as a named reviewer (agy first, else Gemini CLI) ----
+cat > "$ROOT/bin/agy" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$GEMINI_CAPTURE.args"
+printf '%s|%s\n' "$PWD" "${SNO_MEMORY_CHILD:-}" > "$GEMINI_CAPTURE.env"
+cat > "$GEMINI_CAPTURE.stdin"
+printf '{"event":"init","conversation_id":"c-1"}\n'
+if [[ "${STUB_GEMINI:-ok}" == error ]]; then
+    printf '{"event":"result","result":{"status":"ERROR","response":"","error":"boom"}}\n'; exit 0
+fi
+printf '{"event":"result","result":{"status":"SUCCESS","response":"Verdict: approve\\n\\nFindings: none\\n\\nstub-gemini-report\\n"}}\n'
+STUB
+chmod +x "$ROOT/bin/agy"
+export GEMINI_CAPTURE="$ROOT/gemini"
+gemini_run() { # $1 = report path; no author model: Gemini's vendor is fixed
+    ledger="$ROOT/ledger-gemini-$RANDOM.jsonl"; : > "$ledger"; : > "$OBSERVE_LOG"; rm -f -- "$GEMINI_CAPTURE".*
+    env -u SNO_REACH_ADDR -u REVIEW_AUTHOR_MODEL STATS_FILE="$ledger" REVIEW_OUTPUT_FILE="$1" CODEX_EFFORT=stub-effort \
+        MAX_RETRIES=0 POLL_SECS=1 PROGRESS_SECS=1000 bash "$REVIEW" "$TARGET" >/dev/null 2>&1
+}
+case_gemini_detected_from_agy() {
+    # The nearest agent process above the review is agy, though the shell also carries Claude's marker.
+    mkdir -p "$ROOT/agy-proc"
+    printf '#!/bin/bash\n"$@"\n' > "$ROOT/agy-proc/agy"; chmod +x "$ROOT/agy-proc/agy"
+    env -u REVIEW_CALLER CLAUDECODE=1 STUB_MODE=ok "$ROOT/agy-proc/agy" \
+        bash -c "$(declare -f gemini_run); ROOT='$ROOT' REVIEW='$REVIEW' TARGET='$TARGET' OBSERVE_LOG='$OBSERVE_LOG' GEMINI_CAPTURE='$GEMINI_CAPTURE' gemini_run '$ROOT/gemini-detect.md'" || return 1
+    grep -q 'stub finding' "$ROOT/gemini-detect.md" || return 1
+    grep -Eq '^append review.run --agent=gemini --project=/[^ ]+ --author_harness=gemini --reviewer_harness=codex ' "$OBSERVE_LOG"
+}
+check "a Gemini caller is found from its agy process ahead of Claude's marker and is reviewed by Codex" case_gemini_detected_from_agy
+case_gemini_named_reviewer_agy() {
+    local rep="$ROOT/gemini-reviewer.md" run_cwd child
+    REVIEW_CALLER=claude-code REVIEW_REVIEWER=gemini gemini_run "$rep" || return 1
+    grep -q 'stub-gemini-report' "$rep" || return 1
+    [[ "$(paste -sd' ' "$GEMINI_CAPTURE.args")" == "--mode plan --input-format stream-json --output-format stream-json --settings {\"trustedWorkspaces\":[\"$(cut -d'|' -f1 "$GEMINI_CAPTURE.env")\"]} -p=" ]] || return 1
+    IFS='|' read -r run_cwd child < "$GEMINI_CAPTURE.env"
+    [[ "$child" == 1 && "$run_cwd" != "$PWD" && ! -e "$run_cwd" ]] || return 1
+    jq -e '.event == "user" and (.message.content | startswith("[sno-oneshot]") and contains("export const a = 1;"))' "$GEMINI_CAPTURE.stdin" >/dev/null || return 1
+    grep -Eq -- '--author_harness=claude-code --reviewer_harness=gemini ' "$OBSERVE_LOG"
+}
+check "a named Gemini reviewer runs agy read-only in an empty folder with the review as a stream-json message" case_gemini_named_reviewer_agy
+case_gemini_reviewer_error() {
+    local rc=0
+    REVIEW_CALLER=claude-code REVIEW_REVIEWER=gemini STUB_GEMINI=error gemini_run "$ROOT/gemini-error.md" || rc=$?
+    [[ "$rc" -eq 2 ]] && has '"outcome":"failed"' && [[ ! -s "$OBSERVE_LOG" ]]
+}
+check "an agy result whose status is not SUCCESS is a failed review, not a report" case_gemini_reviewer_error
+case_gemini_cli_reviewer() {
+    # No agy on PATH: Gemini CLI answers, from a throwaway home holding the login and the settings without hooks.
+    local home="$ROOT/gemini-user-home" bin="$ROOT/bin-gemini-cli" run_home
+    mkdir -p "$home/.gemini" "$bin"
+    printf 'CREDS\n' > "$home/.gemini/gemini-credentials.json"; printf '{}\n' > "$home/.gemini/google_accounts.json"
+    printf 'install-1\n' > "$home/.gemini/installation_id"
+    printf '{"hooks":{"SessionStart":[]},"ui":{"theme":"x"}}\n' > "$home/.gemini/settings.json"
+    cat > "$bin/gemini" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$GEMINI_CAPTURE.args"
+printf '%s|%s|%s|%s\n' "$GEMINI_CLI_HOME" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" \
+    "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "${SNO_MEMORY_CHILD:-}" > "$GEMINI_CAPTURE.env"
+cat > "$GEMINI_CAPTURE.stdin"
+printf '{\n  "session_id": "s-1",\n  "response": "Verdict: approve\\n\\nFindings: none\\n\\nstub-gemini-cli-report\\n"\n}\n'
+STUB
+    chmod +x "$bin/gemini"
+    for tool in jq python3 git timeout pgrep date mktemp; do ln -sf "$(command -v "$tool")" "$bin/$tool"; done
+    HOME="$home" PATH="$ROOT/obsbin:$bin:/bin" REVIEW_CALLER=claude-code REVIEW_REVIEWER=gemini \
+        gemini_run "$ROOT/gemini-cli.md" || return 1
+    grep -q 'stub-gemini-cli-report' "$ROOT/gemini-cli.md" || return 1
+    [[ "$(paste -sd' ' "$GEMINI_CAPTURE.args")" == '-p   -o json --skip-trust --approval-mode plan' ]] || return 1
+    IFS='|' read -r run_home _ _ _ < "$GEMINI_CAPTURE.env"
+    [[ "$(cut -d'|' -f2- "$GEMINI_CAPTURE.env")" == 'CREDS|{"ui":{"theme":"x"}}|1' && "$run_home" != "$home" && ! -e "$run_home" ]] || return 1
+    grep -q 'export const a = 1;' "$GEMINI_CAPTURE.stdin"
+}
+check "without agy, Gemini CLI reviews from a throwaway home with the login and no hooks" case_gemini_cli_reviewer
 
 # ---- 2. empty response is recorded, and named as empty ---------------------
 case_empty() {

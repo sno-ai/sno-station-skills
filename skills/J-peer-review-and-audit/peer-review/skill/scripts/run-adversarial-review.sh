@@ -19,10 +19,11 @@
 #   XDG_CONFIG_HOME    — settings root (default: $HOME/.config); sno/models.toml
 #                        selects role reviewer (Codex) or reviewer_claude (Claude).
 #                        Unset/empty role: no model flag.
-#   REVIEW_CALLER      — claude-code | codex | hermes | openclaw | cursor.
+#   REVIEW_CALLER      — claude-code | codex | hermes | openclaw | cursor | gemini.
 #                        Otherwise detect seat, ancestors, then session markers.
 #   REVIEW_AUTHOR_MODEL — current model for a multi-vendor caller without a seat.
-#   REVIEW_REVIEWER    — cursor: explicitly select an isolated Cursor reviewer.
+#   REVIEW_REVIEWER    — cursor | gemini: explicitly select an isolated Cursor or
+#                        Gemini reviewer.
 #   REVIEW_AUTHOR      — the harness that wrote the work under
 #                        review (default: REVIEW_CALLER). Only labels the uploaded
 #                        review.run event; it never changes the reviewer choice.
@@ -126,6 +127,7 @@ agent_from_command() {
             codex|hermes|openclaw) printf '%s' "${word##*/}"; return ;;
             openclaw-tui) printf openclaw; return ;;
             cursor-agent) printf cursor; return ;;
+            agy|gemini) printf gemini; return ;;
         esac
     done
     return 1
@@ -165,12 +167,12 @@ if [[ -z "$REVIEW_CALLER" ]]; then
     fi
 fi
 case "$REVIEW_CALLER" in
-    claude-code|codex|hermes|openclaw|cursor) : ;;
-    *) echo "error: REVIEW_CALLER must be claude-code, codex, hermes, openclaw or cursor" >&2; exit 5 ;;
+    claude-code|codex|hermes|openclaw|cursor|gemini) : ;;
+    *) echo "error: REVIEW_CALLER must be claude-code, codex, hermes, openclaw, cursor or gemini" >&2; exit 5 ;;
 esac
 case "${REVIEW_REVIEWER:-}" in
-    ''|cursor) : ;;
-    *) echo "error: REVIEW_REVIEWER must be cursor or unset" >&2; exit 5 ;;
+    ''|cursor|gemini) : ;;
+    *) echo "error: REVIEW_REVIEWER must be cursor, gemini or unset" >&2; exit 5 ;;
 esac
 REVIEW_AUTHOR="${REVIEW_AUTHOR:-$REVIEW_CALLER}"
 REVIEWER="" REVIEWER_MODEL="" REVIEWER_PROVIDER="" REVIEWER_VENDOR="" REVIEWER_SESSION=""
@@ -645,6 +647,7 @@ normalize_vendor() {
     case "$1" in
         openai|openai-codex|codex|chatgpt) printf openai ;;
         anthropic|claude) printf anthropic ;;
+        google|gemini) printf google ;;
         local:*) printf '%s' "$1" ;;
         local*) printf 'local:%s' "$1" ;;
         *) printf '%s' "$1" ;;
@@ -666,7 +669,7 @@ if [[ -n "${SNO_REACH_ADDR:-}" ]]; then
     PICK_ARGS+=(--seat "$SNO_REACH_ADDR")
 elif [[ -n "${REVIEW_AUTHOR_MODEL:-}" ]]; then
     PICK_ARGS+=(--model "$REVIEW_AUTHOR_MODEL")
-elif [[ "$REVIEW_CALLER" != claude-code && "$REVIEW_CALLER" != codex ]]; then
+elif [[ "$REVIEW_CALLER" != claude-code && "$REVIEW_CALLER" != codex && "$REVIEW_CALLER" != gemini ]]; then
     log "error: author's model is unknown for $REVIEW_CALLER; set REVIEW_AUTHOR_MODEL or use a Reach seat; no review runs"
     record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
     exit 2
@@ -688,6 +691,7 @@ fi
 case "$REVIEW_CALLER" in
     claude-code) AUTHOR_VENDOR=anthropic ;;
     codex) AUTHOR_VENDOR=openai ;;
+    gemini) AUTHOR_VENDOR=google ;;
     *) AUTHOR_VENDOR=$(jq -r '.from.vendor // empty' <<< "$PICK_JSON") ;;
 esac
 if [[ -z "$AUTHOR_VENDOR" ]]; then
@@ -695,8 +699,8 @@ if [[ -z "$AUTHOR_VENDOR" ]]; then
     record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
     exit 2
 fi
-if [[ "${REVIEW_REVIEWER:-}" == cursor ]]; then
-    PICK_JSON=$(jq '.candidates |= map(select(.agent == "cursor"))' <<< "$PICK_JSON")
+if [[ -n "${REVIEW_REVIEWER:-}" ]]; then
+    PICK_JSON=$(jq --arg agent "$REVIEW_REVIEWER" '.candidates |= map(select(.agent == $agent))' <<< "$PICK_JSON")
 elif [[ "$REVIEW_CALLER" == cursor ]]; then
     preferred=claude-code
     if jq -e --arg vendor "$AUTHOR_VENDOR" 'any(.candidates[]; .agent == "codex" and .vendor != $vendor)' <<< "$PICK_JSON" >/dev/null &&
@@ -890,6 +894,33 @@ run_reviewer_once() {
             cursor-agent -p --trust --mode ask --output-format json ) < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
         cursor_pid=$!
         set +m
+    elif [[ "$REVIEWER" == gemini ]]; then
+        # Read-only plan mode in an empty folder; SNO_MEMORY_CHILD=1 makes Sno's own Gemini hooks do nothing.
+        # agy (Antigravity CLI) first: it has no separate home, so the run is kept with the user's conversations,
+        # marked by the prompt's [sno-oneshot] line. Gemini CLI runs in a throwaway home holding only the login
+        # and the settings without hooks.
+        gemini_tmp="$(mktemp -d)"
+        mkdir -p "$gemini_tmp/cwd"
+        if command -v agy >/dev/null 2>&1; then
+            gemini_cli=agy
+            # agy print mode reads stdin only as stream-json messages; its last line is the result event.
+            jq -Rsc '{event: "user", message: {content: .}}' "$prompt_file" > "$gemini_tmp/input"
+            ( cd -- "$gemini_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID SNO_MEMORY_CHILD=1 agy --mode plan \
+                --input-format stream-json --output-format stream-json \
+                --settings "$(jq -nc --arg dir "$gemini_tmp/cwd" '{trustedWorkspaces: [$dir]}')" -p= ) \
+                < "$gemini_tmp/input" > "$stdout_file" 2> "$stderr_file" &
+        else
+            gemini_cli=gemini
+            mkdir -p "$gemini_tmp/home/.gemini"
+            cp -- "$HOME/.gemini/gemini-credentials.json" "$HOME/.gemini/google_accounts.json" "$HOME/.gemini/installation_id" \
+                "$gemini_tmp/home/.gemini/" 2>/dev/null ||
+                log "[run-adversarial-review] a Gemini CLI login file in $HOME/.gemini is missing; an API-key login still works"
+            jq 'del(.hooks)' "$HOME/.gemini/settings.json" > "$gemini_tmp/home/.gemini/settings.json" 2>/dev/null ||
+                rm -f -- "$gemini_tmp/home/.gemini/settings.json"
+            ( cd -- "$gemini_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID SNO_MEMORY_CHILD=1 \
+                GEMINI_CLI_HOME="$gemini_tmp/home" gemini -p ' ' -o json --skip-trust --approval-mode plan ) \
+                < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
+        fi
     elif [[ "$REVIEWER" == codex ]]; then
         env -u CLAUDECODE -u CODEX_THREAD_ID codex "${codex_args[@]}" \
             < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
@@ -962,6 +993,14 @@ run_reviewer_once() {
         [[ "$status" -ne 0 ]] || jq -er 'if .is_error then error("cursor-agent reported an error") else .result end' \
             "$stdout_file" > "$last_msg_file" || status=1
     fi
+    if [[ "$REVIEWER" == gemini ]]; then
+        rm -rf -- "$gemini_tmp"
+        if [[ "$status" -eq 0 && "$gemini_cli" == agy ]]; then
+            tail -n 1 "$stdout_file" | jq -er '.result | select(.status == "SUCCESS") | .response' > "$last_msg_file" || status=1
+        elif [[ "$status" -eq 0 ]]; then
+            jq -er '.response | strings' "$stdout_file" > "$last_msg_file" || status=1
+        fi
+    fi
     return "$status"
 }
 
@@ -1013,6 +1052,8 @@ run_with_candidates() {
             claude-code) REVIEWER_VENDOR=anthropic; REVIEWER_MODEL=$CLAUDE_MODEL ;;
             hermes|openclaw) : ;;
             cursor) [[ "${REVIEW_REVIEWER:-}" == cursor ]] || { log "[run-adversarial-review] skipped agent=cursor model=$REVIEWER_MODEL reason=cursor-not-isolated"; continue; } ;;
+            gemini) [[ "${REVIEW_REVIEWER:-}" == gemini ]] || { log "[run-adversarial-review] skipped agent=gemini model=$REVIEWER_MODEL reason=gemini-not-selected"; continue; }
+                REVIEWER_VENDOR=google ;;
             *) log "[run-adversarial-review] skipped agent=$REVIEWER model=$REVIEWER_MODEL reason=unavailable"; continue ;;
         esac
         [[ "$REVIEWER_VENDOR" != "$AUTHOR_VENDOR" ]] || continue
@@ -1021,6 +1062,7 @@ run_with_candidates() {
             case "$REVIEWER" in
                 codex) provider=openai ;;
                 claude-code) provider=anthropic ;;
+                gemini) provider=google ;;
                 hermes)
                     provider=""
                     [[ -z "$REVIEWER_SESSION" ]] || provider=$(timeout 60 sno rotate-agent-answer-provider \
