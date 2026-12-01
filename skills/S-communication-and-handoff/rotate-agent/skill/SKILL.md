@@ -1,6 +1,6 @@
 ---
 name: rotate-agent
-description: "Quota-triggered failover from Claude Code, Codex, Cursor, Hermes or OpenClaw. When armed, it reads the sender quota and tries other-vendor models in place, then receiving agents in the configured order. Use when a long run must finish even if one vendor's quota runs out. Not a monitor for anything else."
+description: "Quota-triggered failover from Claude Code, Codex, Cursor, Gemini, Hermes or OpenClaw. When armed, it reads the sender quota and tries other-vendor models in place, then receiving agents in the configured order. Use when a long run must finish even if one vendor's quota runs out. Not a monitor for anything else."
 requires:
   programs:
     - {name: subscription-quota-check, min_version: "1.0"}
@@ -21,7 +21,7 @@ A seat is a registered terminal address (see `join-talk`). The owner owns the wo
 the watchman reads ticks and acts on them, preferably from a seat other than the busy sender.
 
 Rotation keeps one authorized long run working when its model's quota is low.
-Agent ids are `claude-code`, `codex`, `cursor`, `hermes`, `openclaw`. Selection belongs
+Agent ids are `claude-code`, `codex`, `cursor`, `gemini`, `hermes`, `openclaw`. Selection belongs
 to `sno subscription-quota-check --pick handoff`: other-vendor models inside the sender
 first, then other agents in `handoff_order`. Never replace the returned order with your own.
 A Cursor quota reading belongs to one conversation, so `--from cursor` needs
@@ -29,6 +29,8 @@ A Cursor quota reading belongs to one conversation, so `--from cursor` needs
 the reading is unreadable and the watch holds. A Cursor receiver is always a new
 Cursor CLI seat on a tmux window (`sno reach spawn cursor-agent --window`). The trigger
 is the threshold read only; a quota error message from Cursor does not start a rotation.
+A Gemini receiver is a new seat on a tmux window (`sno reach spawn gemini --window`): Antigravity
+CLI (`agy`) when it is installed, otherwise Gemini CLI (`gemini`).
 
 Quota normally is read only on request or refusal. Asking to arm rotation authorizes
 these periodic sender reads. Only the sender is read on ordinary ticks; the full pick
@@ -50,7 +52,7 @@ Keep the exact unfinished action and expected result in Next before undertaking 
 When told to ROTATE, pause edits and run $handoff with the specified receiver kind, model and provider.
 ```
 
-`$join-talk` and `$handoff` are the Codex form; in Claude Code and Cursor write `/join-talk` and `/handoff`.
+`$join-talk` and `$handoff` are the Codex form; in Claude Code, Cursor and Gemini write `/join-talk` and `/handoff`.
 
 Checkpoints limit lost progress when A cannot answer. Registration lets the watchman
 reach A. A seat marked `stale` is not proof that its agent is gone: check its terminal
@@ -87,8 +89,8 @@ Monitor({
 })
 ```
 
-Cursor has no `Monitor`: run the same `sno heartbeat` command from Cursor's shell and follow the reader
-instruction it prints for a Cursor conversation (the heartbeat skill says how ticks reach Cursor).
+Cursor and Gemini have no `Monitor`: run the same `sno heartbeat` command from the agent's shell and follow the
+reader instruction it prints (the heartbeat skill says how ticks reach Cursor and Gemini).
 
 `--max-hours 0` removes heartbeat's default 24-hour limit; use a finite value when
 requested. Hermes and OpenClaw instead run one background command per tick:
@@ -159,8 +161,8 @@ sno reach call <A-seat> "ROTATE: run the handoff skill now; receiver kind <kind>
 The handoff skill verifies readiness without writes. Hermes/OpenClaw readiness
 must be attributed using `rotate-agent-answer-provider --agent <agent> --seat <B-seat>
 --receipt <REACH-RECEIPT-id>` with the call's `deliveryReceipt`. No provider or a
-wrong provider fails that candidate before A releases. Claude Code and Codex have
-fixed vendors. Cursor uses the integrated seat's concrete model/vendor reading.
+wrong provider fails that candidate before A releases. Claude Code, Codex and Gemini
+have fixed vendors. Cursor uses the integrated seat's concrete model/vendor reading.
 An uncertain release is not permission to start competing receivers: inspect the
 seat before proceeding. A known start or acknowledgement failure tries the next.
 
