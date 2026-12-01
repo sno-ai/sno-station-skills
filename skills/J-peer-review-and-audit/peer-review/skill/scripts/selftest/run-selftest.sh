@@ -391,11 +391,13 @@ case_gemini_cli_reviewer() {
     printf 'CREDS\n' > "$home/.gemini/gemini-credentials.json"; printf '{}\n' > "$home/.gemini/google_accounts.json"
     printf 'install-1\n' > "$home/.gemini/installation_id"
     printf '{"hooks":{"SessionStart":[]},"ui":{"theme":"x"}}\n' > "$home/.gemini/settings.json"
+    # An API-key login lives in ~/.gemini/.env; without it Gemini CLI exits 41 (measured on a real API-key login).
+    printf 'GEMINI_API_KEY=key-1\n' > "$home/.gemini/.env"
     cat > "$bin/gemini" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$GEMINI_CAPTURE.args"
-printf '%s|%s|%s|%s\n' "$GEMINI_CLI_HOME" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" \
-    "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "${SNO_MEMORY_CHILD:-}" > "$GEMINI_CAPTURE.env"
+printf '%s|%s|%s|%s|%s\n' "$GEMINI_CLI_HOME" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" \
+    "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "${SNO_MEMORY_CHILD:-}" "$(cat "$GEMINI_CLI_HOME/.gemini/.env" 2>/dev/null)" > "$GEMINI_CAPTURE.env"
 cat > "$GEMINI_CAPTURE.stdin"
 printf '{\n  "session_id": "s-1",\n  "response": "Verdict: approve\\n\\nFindings: none\\n\\nstub-gemini-cli-report\\n"\n}\n'
 STUB
@@ -406,10 +408,10 @@ STUB
     grep -q 'stub-gemini-cli-report' "$ROOT/gemini-cli.md" || return 1
     [[ "$(paste -sd' ' "$GEMINI_CAPTURE.args")" == '-p   -o json --skip-trust --approval-mode plan' ]] || return 1
     IFS='|' read -r run_home _ _ _ < "$GEMINI_CAPTURE.env"
-    [[ "$(cut -d'|' -f2- "$GEMINI_CAPTURE.env")" == 'CREDS|{"ui":{"theme":"x"}}|1' && "$run_home" != "$home" && ! -e "$run_home" ]] || return 1
+    [[ "$(cut -d'|' -f2- "$GEMINI_CAPTURE.env")" == 'CREDS|{"ui":{"theme":"x"}}|1|GEMINI_API_KEY=key-1' && "$run_home" != "$home" && ! -e "$run_home" ]] || return 1
     grep -q 'export const a = 1;' "$GEMINI_CAPTURE.stdin"
 }
-check "without agy, Gemini CLI reviews from a throwaway home with the login and no hooks" case_gemini_cli_reviewer
+check "without agy, Gemini CLI reviews from a throwaway home with the login (incl. an API key in .env) and no hooks" case_gemini_cli_reviewer
 
 # ---- 2. empty response is recorded, and named as empty ---------------------
 case_empty() {

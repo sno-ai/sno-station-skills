@@ -272,16 +272,17 @@ IFS='|' read -r judge_cwd judge_child <"$root/agy-env"
 mkdir -p "$root/gemini-cli" "$root/gemini-home/.gemini"
 printf 'CREDS\n' >"$root/gemini-home/.gemini/gemini-credentials.json"
 printf '{"hooks":{"BeforeAgent":[]},"ui":{"theme":"x"}}\n' >"$root/gemini-home/.gemini/settings.json"
+printf 'GEMINI_API_KEY=key-1\n' >"$root/gemini-home/.gemini/.env"
 cat >"$root/gemini-cli/gemini" <<'SH'
 #!/usr/bin/env bash
-printf 'CALL %s|%s|%s|%s\n' "$*" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "$(head -c 13)" >>"$FAKE_ROOT/gemini-calls"
+printf 'CALL %s|%s|%s|%s|%s\n' "$*" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "$(cat "$GEMINI_CLI_HOME/.gemini/.env" 2>/dev/null)" "$(head -c 13)" >>"$FAKE_ROOT/gemini-calls"
 printf '{\n  "session_id": "s-2",\n  "response": "PROMPTED"\n}\n'
 SH
 chmod +x "$root/gemini-cli/gemini"
 status="$(HOME="$root/gemini-home" PATH="$root/gemini-cli:$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20 --gemini-dir "$root/gemini" --agent gemini --stats "$root/stats.jsonl" >"$root/out" 2>"$root/err"; echo $?)"
 [[ "$status" == 0 ]] && has '  pointed out by the user or a reviewer: 2' &&
-  [[ "$(sort -u "$root/gemini-calls")" == 'CALL -p   -o json --skip-trust --approval-mode plan|CREDS|{"ui":{"theme":"x"}}|[sno-oneshot]' ]] ||
-  fail 'without agy, Gemini CLI judges in plan mode from a throwaway home holding the login and the settings without hooks'
+  [[ "$(sort -u "$root/gemini-calls")" == 'CALL -p   -o json --skip-trust --approval-mode plan|CREDS|{"ui":{"theme":"x"}}|GEMINI_API_KEY=key-1|[sno-oneshot]' ]] ||
+  fail 'without agy, Gemini CLI judges in plan mode from a throwaway home holding the login (an API key in .env too) and the settings without hooks'
 status="$(PATH="$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20 --gemini-dir "$root/gemini" --agent gemini --stats "$root/stats.jsonl" >"$root/out" 2>"$root/err"; echo $?)"
 grep -q '^not judged: gemini -> the agy or gemini command is not installed' "$root/out" || fail 'with neither agy nor gemini installed, both commands are named'
 ok '--agent gemini reads Gemini conversations and judges them with agy, else Gemini CLI'

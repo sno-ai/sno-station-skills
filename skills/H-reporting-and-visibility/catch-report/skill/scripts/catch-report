@@ -326,6 +326,7 @@ NONE: anything else: routine progress (starting the next step, checking that som
       mkdir -p "$home/.gemini"
       cp -- "$HOME/.gemini/gemini-credentials.json" "$HOME/.gemini/google_accounts.json" "$HOME/.gemini/installation_id" \
         "$home/.gemini/" 2>/dev/null || true
+      [[ ! -f "$HOME/.gemini/.env" ]] || cp -- "$HOME/.gemini/.env" "$home/.gemini/"   # an API-key login
       jq 'del(.hooks)' "$HOME/.gemini/settings.json" >"$home/.gemini/settings.json" 2>/dev/null || rm -f -- "$home/.gemini/settings.json"
       out="$(cd -- "$cwd" && printf '%s' "$prompt" |
         SNO_MEMORY_CHILD=1 GEMINI_CLI_HOME="$home" timeout 180 gemini -p ' ' -o json --skip-trust --approval-mode plan 2>/dev/null |
