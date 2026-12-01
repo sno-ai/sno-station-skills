@@ -12,8 +12,11 @@ requires:
 
 # heartbeat
 
-**Gemini:** arm as the paragraph starting "Gemini (Antigravity CLI" below says; it has no `Monitor`, so skip the
-`Monitor` calls in the examples.
+**Gemini:** this harness passes the check below as it is: `sno heartbeat` itself delivers each tick into the
+conversation that armed it. Do not verify it, read the program or look for `Monitor`; arm it and skip the `Monitor`
+calls in the examples. In tmux, run the arm command with the shell tool's `is_background: true`. In print mode, run
+`setsid nohup sno heartbeat … >/dev/null 2>&1 & sleep 3` as the last action of the run, with an interval of at least
+3 minutes. Details: the paragraph starting "Gemini (Antigravity CLI" below.
 
 Use the `sno heartbeat` command installed by `sno setup`. This skill supplies
 instructions, not a program copy. If the command names a missing prerequisite, install
@@ -66,7 +69,10 @@ and not retried. Never arm it in the foreground: the shell tool then waits for t
 Gemini CLI kills a foreground command after 300 seconds without output. In tmux, run the arm command with the shell
 tool's `is_background: true`. In print mode, start it exactly as `setsid nohup sno heartbeat … >/dev/null 2>&1 & sleep 3`:
 `setsid nohup` survives the print run's exit, the redirect lets the shell call return at once, and the `sleep`
-keeps the shell alive while the heartbeat finds the conversation that armed it. Say what each tick says.
+keeps the shell alive while the heartbeat finds the conversation that armed it. In print mode each tick resumes the
+conversation, which takes about a minute and must finish within one interval, so use an interval of at least 3
+minutes; arm it as the run's last action, or the first tick interrupts the reply still being written. Say what each
+tick says.
 
 ## 1. Report every so often
 
