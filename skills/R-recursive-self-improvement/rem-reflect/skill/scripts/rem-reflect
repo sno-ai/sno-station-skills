@@ -8,7 +8,8 @@ for cand in \
   "$DIR/rem-reflect.ts" \
   "$HOME/.claude/skills/rem-reflect/scripts/rem-reflect.ts" \
   "$HOME/.codex/skills/rem-reflect/scripts/rem-reflect.ts" \
-  "$HOME/.agents/skills/rem-reflect/scripts/rem-reflect.ts"; do
+  "$HOME/.agents/skills/rem-reflect/scripts/rem-reflect.ts" \
+  "$HOME/.gemini/skills/rem-reflect/scripts/rem-reflect.ts"; do
   if [ -f "$cand" ]; then
     exec node --experimental-strip-types "$cand" "$@"
   fi
