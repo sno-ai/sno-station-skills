@@ -915,6 +915,8 @@ run_reviewer_once() {
             cp -- "$HOME/.gemini/gemini-credentials.json" "$HOME/.gemini/google_accounts.json" "$HOME/.gemini/installation_id" \
                 "$gemini_tmp/home/.gemini/" 2>/dev/null ||
                 log "[run-adversarial-review] a Gemini CLI login file in $HOME/.gemini is missing; an API-key login still works"
+            # An API-key login is ~/.gemini/.env; Gemini CLI reads it from its home.
+            [[ ! -f "$HOME/.gemini/.env" ]] || cp -- "$HOME/.gemini/.env" "$gemini_tmp/home/.gemini/"
             jq 'del(.hooks)' "$HOME/.gemini/settings.json" > "$gemini_tmp/home/.gemini/settings.json" 2>/dev/null ||
                 rm -f -- "$gemini_tmp/home/.gemini/settings.json"
             ( cd -- "$gemini_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID SNO_MEMORY_CHILD=1 \

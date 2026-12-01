@@ -41,16 +41,17 @@ export function seedLoopHomes(store: string, config: Config, log: string[]): voi
   if (existsSync(config.gemini_root) && !onPath('agy')) seedGeminiHome(config.gemini_root, join(store, '.loop-home', 'gemini', '.gemini'), log);
 }
 
-// The build contract's isolated Gemini CLI home (GEMINI_CLI_HOME), measured to answer: copies of the login files and
-// the settings without their hooks, so none of the user's Gemini CLI hooks fire and no transcript lands in ~/.gemini.
+// The build contract's isolated Gemini CLI home (GEMINI_CLI_HOME), measured to answer: copies of the login files (a
+// Google login, or an API key in .env) and the settings without their hooks, so none of the user's Gemini CLI hooks
+// fire and no transcript lands in ~/.gemini.
 function seedGeminiHome(source: string, target: string, log: string[]): void {
   mkdirSync(target, { recursive: true, mode: 0o700 });
-  for (const name of ['gemini-credentials.json', 'google_accounts.json', 'installation_id']) {
+  for (const name of ['gemini-credentials.json', 'google_accounts.json', 'installation_id', '.env']) {
     if (!existsSync(join(source, name))) { rmSync(join(target, name), { force: true }); continue; }
     copyFileSync(join(source, name), join(target, name));
     chmodSync(join(target, name), 0o600);
   }
-  if (!existsSync(join(source, 'gemini-credentials.json'))) log.push(message('credentialMissing', { cli: 'gemini', path: join(source, 'gemini-credentials.json') }));
+  if (!existsSync(join(source, 'gemini-credentials.json')) && !existsSync(join(source, '.env'))) log.push(message('credentialMissing', { cli: 'gemini', path: join(source, 'gemini-credentials.json') }));
   const userSettings = join(source, 'settings.json');
   const isolatedSettings = join(target, 'settings.json');
   let settings: unknown = {};
