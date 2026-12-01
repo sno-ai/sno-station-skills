@@ -85,7 +85,7 @@ sed_i 's/owner_action/go/g;s/used_pct":null/used_pct":95/g' "$QUOTA_FIXTURES/sen
 : >"$QUOTA_LOG"
 check "healthy sender holds" "HOLD from=hermes remaining=5%" "$(run)"
 check "healthy tick reads no other agent" "1" "$(wc -l <"$QUOTA_LOG" | tr -d ' ')"
-for sender in claude-code codex cursor hermes openclaw; do
+for sender in claude-code codex cursor gemini hermes openclaw; do
   check "accepts $sender sender" "HOLD from=$sender" "$(FROM_OVERRIDE="$sender" run)"
 done
 if "$WATCH" --from codex --to claude-code-code --seat sender@host --state "$TMP/x" --cwd "$REPO" --quota-cmd "$FAKE" >/dev/null 2>&1; then rc=0; else rc=$?; fi
@@ -123,6 +123,24 @@ check "preflight rejects an IDE launcher without the Cursor CLI" 'FAIL receiver-
 : >"$QUOTA_LOG"
 out=$(PATH="$PF:/usr/bin:/bin" "$PREFLIGHT" --from cursor --to codex --cwd "$REPO" --sender hand.repo@host --quota-cmd "$FAKE" || true)
 check "preflight reads Cursor quota for the sender seat" 'OK quota-to|--agent cursor --json --seat hand.repo@host' "$(grep -m1 quota-to <<<"$out")|$(head -n1 "$QUOTA_LOG")"
+# Preflight takes either Gemini command line and spawns the receiver as `sno reach spawn gemini`.
+GF="$TMP/gembin"; mkdir -p "$GF"
+cat >"$GF/sno" <<'SNO'
+#!/usr/bin/env bash
+case "$*" in
+  "reach --version") echo 2.1.0 ;;
+  "reach init "*) exit 0 ;;
+  "reach spawn "*) printf '%s\n' "$*" >>"$SPAWN_LOG"; echo 'stub refuses the spawn' >&2; exit 1 ;;
+  *) exit 1 ;;
+esac
+SNO
+printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/tmux"; chmod +x "$GF"/*
+export SPAWN_LOG="$TMP/spawn.log"; : >"$SPAWN_LOG"
+out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to gemini --cwd "$REPO" --quota-cmd "$FAKE" || true)
+check "preflight names both Gemini command lines when neither is installed" 'FAIL receiver-command: neither agy nor gemini is on PATH' "$(grep -m1 FAIL <<<"$out")"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/agy"; chmod +x "$GF/agy"
+out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to gemini --cwd "$REPO" --quota-cmd "$FAKE" || true)
+check "preflight accepts agy for a Gemini receiver and spawns gemini" 'OK receiver-command|reach spawn gemini --as preflight.rotate-agent@' "$(grep -m1 receiver-command <<<"$out")|$(cat "$SPAWN_LOG")"
 front="$(sed -n '1,/^---$/!d;p' "$SKILL/SKILL.md" | sed -n '2,$p')"
 ok=1; grep -q '^name: rotate-agent$' <<<"$front" || ok=0
 for p in subscription-quota-check heartbeat reach; do grep -q "name: $p" <<<"$front" || ok=0; done

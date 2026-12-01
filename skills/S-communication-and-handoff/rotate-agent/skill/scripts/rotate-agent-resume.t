@@ -158,4 +158,13 @@ ok 'Codex continuation names its exact native session rather than the latest one
 reset_calls
 [[ "$(NATIVE_EMPTY=1 recover empty-native)" == 0 ]] && grep -q '^rebuilt next_action=unfinished ' "$root/out" || fail 'empty native process output is not proof a conversation continued'
 ok 'an empty native response falls through to the brief instead of claiming resume'
+reset_calls
+[[ "$(QUOTA_VERDICT=wait TARGET=gemini recover gemini-none)" == 1 && ! -s "$root/spawned" ]] || fail 'Gemini receiver without agy or gemini started'
+grep -q 'operation=rebuild target=gemini error=CLI unavailable (neither agy nor gemini)' "$root/err" || fail 'missing Gemini command lines not named'
+ok 'a Gemini receiver needs agy or gemini on PATH'
+reset_calls
+printf '#!/usr/bin/env bash\nexit 0\n' >"$root/bin/agy"; chmod +x "$root/bin/agy"
+[[ "$(QUOTA_VERDICT=wait TARGET=gemini recover gemini)" == 0 ]] && grep -q '^gemini resume.gemini-gemini@' "$root/spawned" || fail 'Gemini receiver spawn'
+rm -- "$root/bin/agy"
+ok 'with agy installed a Gemini receiver is spawned as sno reach spawn gemini'
 printf '1..%s\n' "$count"
