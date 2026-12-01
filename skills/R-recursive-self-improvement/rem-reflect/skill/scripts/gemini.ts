@@ -9,16 +9,17 @@ import type { CommandResult } from './rem-reflect.ts';
 import { atomicWrite } from './store.ts';
 
 // Gemini has two runtimes: Antigravity CLI (`agy`) and Gemini CLI (`gemini`). Both keep their files under ~/.gemini.
-// agy: <root>/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl (one step per line).
+// agy: <root>/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl (one step per line; the
+// transcript.jsonl beside it cuts long steps to about 4 KB, which can drop a request's closing tag).
 // Gemini CLI: <root>/tmp/<project>/chats/session-<time>-<id8>.jsonl (a header line, then messages and `$set` patches).
 export function geminiTranscripts(root: string): string[] {
   const dirs = (path: string): string[] => existsSync(path) ? readdirSync(path).map(name => join(path, name)) : [];
-  const agy = dirs(join(root, 'antigravity-cli', 'brain')).map(dir => join(dir, '.system_generated', 'logs', 'transcript.jsonl'));
+  const agy = dirs(join(root, 'antigravity-cli', 'brain')).map(dir => join(dir, '.system_generated', 'logs', 'transcript_full.jsonl'));
   const cli = dirs(join(root, 'tmp')).flatMap(dir => dirs(join(dir, 'chats')).filter(path => /\/session-[^/]*\.jsonl$/.test(path)));
   return [...agy, ...cli].filter(path => existsSync(path));
 }
 
-const isAgy = (path: string): boolean => basename(path) === 'transcript.jsonl';
+const isAgy = (path: string): boolean => basename(path) === 'transcript_full.jsonl';
 
 // The conversation id: the brain folder for agy, the header's `sessionId` for Gemini CLI.
 export function geminiSessionId(path: string, lines: readonly ParsedLine[]): string | undefined {
@@ -30,7 +31,7 @@ export function geminiSessionId(path: string, lines: readonly ParsedLine[]): str
 // What the user typed: agy wraps it in <USER_REQUEST> beside metadata blocks; Gemini CLI puts hook context in
 // <hook_context> blocks inside the same message.
 function agyUserText(text: string): string {
-  return /<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(text)?.[1] ?? text;
+  return /<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(text)?.[1] ?? text.replace(/^<USER_REQUEST>\n?/, '');
 }
 function cliUserText(content: unknown): string {
   const text = typeof content === 'string' ? content

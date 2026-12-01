@@ -231,19 +231,27 @@ SH
 chmod +x "$root/bin/agy"
 step() { jq -cn --argjson i "$1" --arg type "$2" --arg content "$3" '{step_index: $i, source: (if $type == "USER_INPUT" then "USER_EXPLICIT" elif $type == "SYSTEM_MESSAGE" then "SYSTEM" else "MODEL" end), type: $type, status: "DONE", created_at: "2026-09-30T10:00:00Z", content: $content}'; }
 brain="$root/gemini/antigravity-cli/brain"
-mkdir -p "$brain/b1/.system_generated/logs" "$brain/b2/.system_generated/logs" "$root/gemini/tmp/proj/chats"
+mkdir -p "$brain/b1/.system_generated/logs" "$brain/b2/.system_generated/logs" "$brain/b3/.system_generated/logs" "$root/gemini/tmp/proj/chats"
 {
   step 0 USER_INPUT $'<USER_REQUEST>\nfix the parser\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-09-30T10:00:00Z.\n</ADDITIONAL_METADATA>'
   jq -cn '{step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", status: "DONE", created_at: "2026-09-30T10:00:01Z", tool_calls: [{name: "run_command"}]}'
   step 2 GENERIC $'Command exited with code 1.\n\nCommand output:\nFAIL parser.test'
   step 3 SYSTEM_MESSAGE 'My mistake: a hook injected this line.'
   step 4 PLANNER_RESPONSE 'The parser test fails because my earlier edit dropped the null check; restoring it.'
-} >"$brain/b1/.system_generated/logs/transcript.jsonl"
-cp "$brain/b1/.system_generated/logs/transcript.jsonl" "$brain/b1/.system_generated/logs/transcript_full.jsonl"
+} >"$brain/b1/.system_generated/logs/transcript_full.jsonl"
+cp "$brain/b1/.system_generated/logs/transcript_full.jsonl" "$brain/b1/.system_generated/logs/transcript.jsonl"
+# agy keeps each conversation whole in transcript_full.jsonl; transcript.jsonl cuts long steps to about 4 KB, so a long
+# one-shot request there loses its closing </USER_REQUEST> (measured on a real agy run).
+long_request="$(printf '/plan [sno-oneshot] You are reading one moment %.0s' {1..120})"
 {
-  step 0 USER_INPUT $'<USER_REQUEST>\n/plan [sno-oneshot] You are reading one moment\n</USER_REQUEST>'
+  step 0 USER_INPUT $'<USER_REQUEST>\n'"$long_request"$'\n</USER_REQUEST>'
   step 1 PLANNER_RESPONSE 'My mistake: this is a Station one-shot run.'
-} >"$brain/b2/.system_generated/logs/transcript.jsonl"
+} >"$brain/b2/.system_generated/logs/transcript_full.jsonl"
+jq -c '.content |= .[:4096]' "$brain/b2/.system_generated/logs/transcript_full.jsonl" >"$brain/b2/.system_generated/logs/transcript.jsonl"
+{
+  step 0 USER_INPUT $'<USER_REQUEST>\n[sno-oneshot] A request whose wrapper was never closed'
+  step 1 PLANNER_RESPONSE 'My mistake: this is another Station one-shot run.'
+} >"$brain/b3/.system_generated/logs/transcript_full.jsonl"
 {
   jq -cn '{sessionId: "s-1", projectHash: "h", startTime: "2026-09-30T10:00:00.000Z", kind: "main"}'
   jq -cn '{id: "u0", timestamp: "2026-09-30T10:00:00.000Z", type: "user", content: [{text: "<session_context>\nThis is the Gemini CLI.\n</session_context>"}]}'
@@ -258,9 +266,9 @@ cp "$brain/b1/.system_generated/logs/transcript.jsonl" "$brain/b1/.system_genera
 } >"$root/gemini/tmp/proj/chats/session-2026-09-30T10-00-s1.jsonl"
 grun() { run self --since 2026-09-20 --gemini-dir "$root/gemini" --agent gemini --list --stats "$root/stats.jsonl"; }
 status="$(grun)"
-[[ "$status" == 0 ]] && has 'Looked at: 3 sessions (claude 0, codex 0, cursor 0, gemini 3)' && has 'Candidate moments (an agent reacting to a failure or admitting an error): 2; judged: 2' &&
-  has '  found by the agent itself: 2' || fail '--agent gemini reads agy transcripts and Gemini CLI chats, without hook injections, one-shot runs, rewound replies or the full-transcript copy'
-grep -Eq '^  SELF  gemini  transcript.jsonl: The parser test fails because my earlier edit' "$root/out" &&
+[[ "$status" == 0 ]] && has 'Looked at: 4 sessions (claude 0, codex 0, cursor 0, gemini 4)' && has 'Candidate moments (an agent reacting to a failure or admitting an error): 2; judged: 2' &&
+  has '  found by the agent itself: 2' || fail '--agent gemini reads agy transcripts and Gemini CLI chats, without hook injections, one-shot runs (even with an unclosed request), rewound replies or the cut transcript copy'
+grep -Eq '^  SELF  gemini  transcript_full.jsonl: The parser test fails because my earlier edit' "$root/out" &&
   grep -Eq '^  SELF  gemini  session-2026-09-30T10-00-s1.jsonl: The flag is --dry-run; my earlier edit used the wrong name' "$root/out" ||
   fail '--list names both Gemini moments, the Gemini CLI one with its patched text'
 [[ "$(wc -l <"$root/agy-calls")" == 2 ]] && ! grep -Evq '^CALL --mode plan --input-format stream-json --output-format stream-json --settings \{"trustedWorkspaces":\["/[^"]+/gemini-cwd\.[0-9]+"\]\} -p=$' "$root/agy-calls" &&

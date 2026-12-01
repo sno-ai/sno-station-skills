@@ -203,7 +203,7 @@ ROWS_GEMINI='
   (if any(.[]; has("step_index")) then
      reduce (.[] | select(has("step_index"))) as $s ({}; .[$s.step_index | tostring] = $s) | [.[]] | sort_by(.step_index)
      | map(.created_at as $ts
-       | if .type == "USER_INPUT" then {k: "U", t: ((.content // "") | (capture("<USER_REQUEST>\\n?(?<b>[\\s\\S]*?)\\n?</USER_REQUEST>").b // .))}
+       | if .type == "USER_INPUT" then {k: "U", t: ((.content // "") | (capture("<USER_REQUEST>\\n?(?<b>[\\s\\S]*?)\\n?</USER_REQUEST>").b // sub("^<USER_REQUEST>\\n?"; "")))}
          elif .type == "PLANNER_RESPONSE" and (.content | type) == "string" and .content != "" then {k: "A", t: .content}
          elif .type == "GENERIC" then tool(.content // ""; false)
          else empty end
@@ -257,7 +257,7 @@ collect() { # <agent> <dir>
     cursor) rows="$ROWS_CURSOR"; only=(-path '*/agent-transcripts/*') ;;
     # Gemini rows need the whole file (-s): steps and messages are rewritten in place.
     gemini) rows="$ROWS_GEMINI"; whole=(-s)
-      only=( \( -path '*/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl' -o -path '*/tmp/*/chats/session-*.jsonl' \) ) ;;
+      only=( \( -path '*/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl' -o -path '*/tmp/*/chats/session-*.jsonl' \) ) ;;
   esac
   while IFS= read -r -d '' f; do
     case "$agent" in claude) sessions_claude=$((sessions_claude + 1)) ;; codex) sessions_codex=$((sessions_codex + 1)) ;; cursor) sessions_cursor=$((sessions_cursor + 1)) ;; gemini) sessions_gemini=$((sessions_gemini + 1)) ;; esac
