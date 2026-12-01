@@ -9,7 +9,8 @@ import type { State } from './store.ts';
 import { readCatalogue, resolveSkill } from './catalogue.ts';
 import type { CatalogueEntry } from './catalogue.ts';
 import { hermesSessions, openclawSessions } from './agent-sessions.ts';
-import { cursorLines, cursorProject, cursorTranscripts, cursorUserText } from './cursor.ts';
+import { cursorLines, cursorTranscripts, cursorUserText, recordedProject } from './cursor.ts';
+import { geminiLines, geminiOneShot, geminiSessionId, geminiTranscripts } from './gemini.ts';
 
 // Node cannot build a string longer than 0x1fffffe8 chars, so a session file at or above that many
 // bytes cannot be read with readFileSync(utf8) — the attempt throws and, unguarded, crashes the whole
@@ -195,7 +196,7 @@ export function existingTraces(store: string, withText: (trace: Trace) => boolea
     if (!isObject(value) || typeof value.session_id !== 'string' || typeof value.version !== 'number'
       || !Array.isArray(value.source_line_range) || !Array.isArray(value.records)) throw new Error(`raw: invalid trace ${path}`);
     // Store-owned immutable format; reject missing identity before indexing it.
-    if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor'].includes(String(value.agent_id))) throw new Error(`raw: invalid agent_id ${path}`);
+    if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(String(value.agent_id))) throw new Error(`raw: invalid agent_id ${path}`);
     const trace = value as unknown as Trace;
     if (!withText(trace)) trace.records = [];
     return trace;
@@ -224,7 +225,7 @@ function traceVersions(store: string): TraceVersion[] {
   return walk(join(store, 'raw'), true).filter(path => /\.v\d+\.json$/.test(path)).map(path => {
     const header: unknown = JSON.parse(firstLine(path).replace(/,"records":\[$/, '}'));
     if (!isObject(header) || typeof header.session_id !== 'string' || typeof header.user_id !== 'string'
-      || (header.agent_id !== 'claude-code' && header.agent_id !== 'codex' && header.agent_id !== 'hermes' && header.agent_id !== 'openclaw' && header.agent_id !== 'cursor')
+      || (header.agent_id !== 'claude-code' && header.agent_id !== 'codex' && header.agent_id !== 'hermes' && header.agent_id !== 'openclaw' && header.agent_id !== 'cursor' && header.agent_id !== 'gemini')
       || typeof header.version !== 'number' || !Number.isInteger(header.version) || header.version < 1
       || !Array.isArray(header.source_line_range) || header.source_line_range.length !== 2
       || !header.source_line_range.every(line => Number.isInteger(line) && line >= 1)
@@ -243,7 +244,7 @@ function knownRecords(lines: readonly ParsedLine[], harness: Harness): { records
   let blocks = 0;
   for (const line of lines) {
     const known = harness === 'codex' ? ['session_meta', 'response_item', 'turn_context', 'event_msg']
-      : harness === 'claude-code' || harness === 'cursor' ? ['user', 'assistant'] : ['session_meta', 'user', 'assistant', 'tool'];
+      : harness === 'claude-code' || harness === 'cursor' || harness === 'gemini' ? ['user', 'assistant'] : ['session_meta', 'user', 'assistant', 'tool'];
     if (!known.includes(String(line.record.type))) { skipped++; continue; }
     if (line.record.type === 'event_msg') {
       const event = payload(line.record, 'codex');
@@ -280,7 +281,7 @@ function sessionDetails(lines: readonly ParsedLine[], harness: Harness, path: st
   const metadata = lines.find(line => line.record.type === 'session_meta')?.record.payload;
   const meta = isObject(metadata) ? metadata : {};
   const first = lines.find(line => typeof line.record.cwd === 'string')?.record ?? {};
-  const id = harness === 'claude-code' || harness === 'cursor' ? basename(path, '.jsonl') : meta.id;
+  const id = harness === 'claude-code' || harness === 'cursor' ? basename(path, '.jsonl') : harness === 'gemini' ? geminiSessionId(path, lines) : meta.id;
   if (typeof id !== 'string' || !id || /[\/\\\0]/.test(id) || id === '.' || id === '..') throw new Error(`session: invalid session id in ${path}`);
   const cwd = harness === 'claude-code' ? first.cwd : meta.cwd;
   const remote = isObject(meta.git) ? meta.git.repository_url : undefined;
@@ -302,6 +303,7 @@ export function harvest(store: string, config: Config, state: State, user: strin
     hermes: readCatalogue([hermesSkills]),
     openclaw: readCatalogue([openclawSkills]),
     cursor: readCatalogue([claudeSkills, codexSkills]),
+    gemini: readCatalogue([join(config.gemini_root, 'skills')]),
   };
   const history = readHistory(config.claude_home);
   const signals: unknown = JSON.parse(readFileSync(join(paths.references, 'signals.json'), 'utf8'));
@@ -320,9 +322,10 @@ export function harvest(store: string, config: Config, state: State, user: strin
   const floor = now.getTime() - limits.firstDays * 86_400_000;
   const quiet = now.getTime() - limits.quietMinutes * 60_000;
   const inputs: { path: string; harness: Harness; mtime: number; read?: () => ParsedSession }[] = [];
-  for (const [root, harness] of [[config.claude_root, 'claude-code'], [config.codex_root, 'codex'], [config.cursor_root, 'cursor']] as const) {
+  for (const [root, harness] of [[config.claude_root, 'claude-code'], [config.codex_root, 'codex'], [config.cursor_root, 'cursor'], [config.gemini_root, 'gemini']] as const) {
     const candidates = harness === 'codex' ? walk(root, true).filter(path => /^rollout-.*\.jsonl$/.test(basename(path)))
       : harness === 'cursor' ? cursorTranscripts(root)
+      : harness === 'gemini' ? geminiTranscripts(root)
       : (existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).flatMap(entry => walk(join(root, entry.name), false).filter(path => path.endsWith('.jsonl'))) : []);
     const pending = Object.keys(state.pending).filter(path => isWithin(root, path));
     for (const path of new Set([...candidates, ...pending])) {
@@ -365,8 +368,12 @@ export function harvest(store: string, config: Config, state: State, user: strin
     }
     if (!parsed.complete_lines) continue;
     if (harness === 'cursor') parsed.lines = cursorLines(parsed.lines);
+    if (harness === 'gemini') {
+      parsed.lines = geminiLines(path, parsed.lines);
+      if (geminiOneShot(parsed.lines)) continue;
+    }
     const detail = sessionDetails(parsed.lines, harness, path);
-    if (harness === 'cursor') detail.cwd = cursorProject(detail.id, log);
+    if (harness === 'cursor' || harness === 'gemini') detail.cwd = recordedProject(harness, detail.id, log);
     const missingCwd = detail.cwd && !existsSync(detail.cwd) ? detail.cwd : undefined;
     if (missingCwd && harness === 'claude-code') detail.cwd = history.find(item => item.sessionId === detail.id && item.project && existsSync(item.project))?.project ?? '';
     const identity = resolveIdentity({ user_id: user, harness, cwd: detail.cwd, remote: detail.remote ?? gitRemote(detail.cwd),

@@ -30,20 +30,20 @@ export function cursorUserText(text: string): string | undefined {
   return /<user_query>\n?([\s\S]*?)\n?<\/user_query>/.exec(text)?.[1];
 }
 
-// The repository the Cursor hooks recorded for a conversation; '' (unscoped) when there is none.
-export function cursorProject(id: string, log: string[]): string {
-  const path = join(process.env.SNO_PROFILE_DIR ?? join(homedir(), '.sno'), 'cursor', 'conversations', `${id}.json`);
+// The repository the agent's memory hooks recorded for a conversation; '' (unscoped) when there is none.
+export function recordedProject(agent: 'cursor' | 'gemini', id: string, log: string[]): string {
+  const path = join(process.env.SNO_PROFILE_DIR ?? join(homedir(), '.sno'), agent, 'conversations', `${id}.json`);
   if (!existsSync(path)) return '';
   try {
     const record: unknown = JSON.parse(readFileSync(path, 'utf8'));
     return isObject(record) && typeof record.project === 'string' ? record.project : '';
   } catch (error) {
-    log.push(`cursor conversation record ${path} unreadable: ${String(error)}; conversation collected unscoped`);
+    log.push(`${agent} conversation record ${path} unreadable: ${String(error)}; conversation collected unscoped`);
     return '';
   }
 }
 
-function shownBefore(store: string, session: string): boolean {
+export function shownBefore(store: string, session: string): boolean {
   const path = join(store, reflectionFiles.usage);
   if (!existsSync(path)) return false;
   return readFileSync(path, 'utf8').split('\n').some(line => {
@@ -70,35 +70,42 @@ export function cursorRecall(store: string, firstMessage: boolean, stdin: string
       stderr.push(`recall --agent cursor: ${typeof session !== 'string' ? 'no conversation_id' : 'workspace_roots[0] is in no git work tree'}; nothing shown`);
       return answer([]);
     }
-    const parts: string[] = [];
-    if (!firstMessage || !shownBefore(store, session)) {
-      const index = recall(store, 'cursor', { session_id: session, cwd }, new Date(), heartbeat());
-      stderr.push(...(index.stderr ?? []));
-      if (index.code !== 0) { stderr.push(...index.lines); return answer([]); }
-      parts.push(...index.lines);
-    }
-    if (firstMessage) {
-      const prompt = typeof fields.prompt === 'string' ? fields.prompt : undefined;
-      for (const line of firstMessageRecall(store, 'cursor', { session_id: session, cwd, prompt }).lines) {
-        const output: unknown = JSON.parse(line);
-        if (isObject(output) && isObject(output.hookSpecificOutput) && typeof output.hookSpecificOutput.additionalContext === 'string') {
-          parts.push(output.hookSpecificOutput.additionalContext);
-        }
-      }
-    }
-    return answer(parts);
+    const prompt = typeof fields.prompt === 'string' ? fields.prompt : undefined;
+    return answer(hookRecallParts(store, 'cursor', firstMessage, { session_id: session, cwd, prompt }, heartbeat, stderr));
   } catch (error) {
     stderr.push(`recall --agent cursor failed: ${error instanceof Error ? error.message : String(error)}; nothing shown`);
     return answer([]);
   }
 }
 
+// The text a session-start or first-prompt hook adds: the lesson index (on a first prompt only when no session start
+// showed it), then on a first prompt the lessons recalled for it. Failures go to `stderr`; an empty list adds nothing.
+export function hookRecallParts(store: string, agent: 'cursor' | 'gemini', firstMessage: boolean,
+  input: { session_id: string; cwd: string; prompt?: string }, heartbeat: () => string, stderr: string[]): string[] {
+  const parts: string[] = [];
+  if (!firstMessage || !shownBefore(store, input.session_id)) {
+    const index = recall(store, agent, { session_id: input.session_id, cwd: input.cwd }, new Date(), heartbeat());
+    stderr.push(...(index.stderr ?? []));
+    if (index.code !== 0) { stderr.push(...index.lines); return []; }
+    parts.push(...index.lines);
+  }
+  if (firstMessage) {
+    for (const line of firstMessageRecall(store, agent, input).lines) {
+      const output: unknown = JSON.parse(line);
+      if (isObject(output) && isObject(output.hookSpecificOutput) && typeof output.hookSpecificOutput.additionalContext === 'string') {
+        parts.push(output.hookSpecificOutput.additionalContext);
+      }
+    }
+  }
+  return parts;
+}
+
 // The entries name sno by absolute path: an IDE started from the macOS desktop may not have ~/.local/bin on PATH.
-function snoPath(): string {
+export function snoPath(): string {
   for (const dir of (process.env.PATH ?? '').split(':').filter(part => isAbsolute(part))) {
     try { accessSync(join(dir, 'sno'), constants.X_OK); return join(dir, 'sno'); } catch { /* not in this folder */ }
   }
-  throw new Error('recall install: sno is not on PATH, and the Cursor hook entries need its absolute path');
+  throw new Error('recall install: sno is not on PATH, and the hook entries need its absolute path');
 }
 const ownEntry = (entry: unknown): boolean =>
   isObject(entry) && typeof entry.command === 'string' && entry.command.includes('rem-reflect recall --agent cursor');
