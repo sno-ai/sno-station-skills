@@ -162,7 +162,7 @@ status="$(run self --limit abc)"; [[ "$status" == 2 ]] || fail 'a --limit that i
 before="$(find "$root/claude" "$root/codex" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)"
 status="$(srun)"
 [[ "$status" == 0 ]] || fail "self exits 0 (got $status)"
-has 'Looked at: 2 sessions (claude 1, codex 1, cursor 0)' || fail 'two sessions since the cutoff, the old one is not read'
+has 'Looked at: 2 sessions (claude 1, codex 1, cursor 0, gemini 0)' || fail 'two sessions since the cutoff, the old one is not read'
 has 'Candidate moments (an agent reacting to a failure or admitting an error): 7; judged: 7' || fail 'seven candidate moments: four in claude, three in codex (an English admission, a Chinese admission, and a reaction ten steps after a failure); thinking blocks and passing outputs give none'
 has '  found by the agent itself: 6' || fail 'three were found by the agent itself, one of them in German with no admission phrase'
 has '  pointed out by the user or a reviewer: 1' || fail 'one was pointed out by the user'
@@ -182,7 +182,7 @@ has 'Estimate for all 7 candidate moments: about' || fail 'a sample prints an es
 status="$(srun --limit 4)"
 has 'judged: 4 (limit 4)' || fail 'the limit is used in full: 7 candidates with limit 4 judges 4, not fewer'
 status="$(srun --agent codex)"
-has 'Looked at: 1 sessions (claude 0, codex 1, cursor 0)' && has 'judged: 3' || fail '--agent codex reads only codex conversations'
+has 'Looked at: 1 sessions (claude 0, codex 1, cursor 0, gemini 0)' && has 'judged: 3' || fail '--agent codex reads only codex conversations'
 status="$(srun --list)"
 grep -Eq '^  SELF  claude  s1.jsonl: .*introduced a bug in the parser' "$root/out" && grep -Eq '^  PROMPTED  claude  s1.jsonl: .*login redirect' "$root/out" && grep -Eq '^  SELF  codex  rollout-s2.jsonl: .*empty case' "$root/out" && grep -Eq '^  SELF  claude  s1.jsonl: Der Test ist rot' "$root/out" || fail '--list shows each moment with the model verdict, the agent and the conversation'
 ok '--limit and --agent bound the work'
@@ -208,7 +208,7 @@ mkdir -p "$root/cursor/proj-a/agent-transcripts/c1" "$root/cursor/proj-a/notes"
 } >"$root/cursor/proj-a/agent-transcripts/c1/c1.jsonl"
 cr assistant 'My mistake, but this file is not a conversation transcript.' >"$root/cursor/proj-a/notes/other.jsonl"
 status="$(run self --since 2026-09-20 --cursor-dir "$root/cursor" --agent cursor --list --stats "$root/stats.jsonl")"
-[[ "$status" == 0 ]] && has 'Looked at: 1 sessions (claude 0, codex 0, cursor 1)' && has '  found by the agent itself: 1' || fail '--agent cursor reads only Cursor transcripts and counts the judged moment'
+[[ "$status" == 0 ]] && has 'Looked at: 1 sessions (claude 0, codex 0, cursor 1, gemini 0)' && has '  found by the agent itself: 1' || fail '--agent cursor reads only Cursor transcripts and counts the judged moment'
 grep -Eq '^  SELF  cursor  c1.jsonl: My mistake: I broke the import path' "$root/out" || fail '--list names the Cursor moment and its conversation'
 [[ "$(cat "$root/cursor-calls")" == 'CALL -p --trust --mode ask' ]] || fail 'the Cursor moment goes to cursor-agent once, in read-only print mode with --trust'
 IFS='|' read -r judge_home judge_cwd judge_share <"$root/cursor-homes"
@@ -219,6 +219,72 @@ mkdir -p "$root/ide-only"; printf '#!/usr/bin/env bash\nexit 0\n' >"$root/ide-on
 status="$(PATH="$root/ide-only:$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20 --cursor-dir "$root/cursor" --agent cursor --stats "$root/stats.jsonl" >"$root/out" 2>"$root/err"; echo $?)"
 grep -q '^not judged: cursor -> the cursor-agent command is not installed' "$root/out" || fail 'the IDE launcher alone is not the Cursor CLI: the missing cursor-agent is named'
 ok '--agent cursor reads Cursor transcripts and judges them with cursor-agent'
+
+# Gemini conversations: Antigravity CLI (agy) transcripts and Gemini CLI chat logs, judged by agy first, else gemini.
+cat >"$root/bin/agy" <<'SH'
+#!/usr/bin/env bash
+printf 'CALL %s\n' "$*" >>"$FAKE_ROOT/agy-calls"
+printf '%s|%s\n' "$PWD" "${SNO_MEMORY_CHILD:-}" >>"$FAKE_ROOT/agy-env"
+cat >>"$FAKE_ROOT/agy-stdin"
+printf '{"event":"init","conversation_id":"c-1"}\n{"event":"result","result":{"status":"SUCCESS","response":"SELF\\n"}}\n'
+SH
+chmod +x "$root/bin/agy"
+step() { jq -cn --argjson i "$1" --arg type "$2" --arg content "$3" '{step_index: $i, source: (if $type == "USER_INPUT" then "USER_EXPLICIT" elif $type == "SYSTEM_MESSAGE" then "SYSTEM" else "MODEL" end), type: $type, status: "DONE", created_at: "2026-09-30T10:00:00Z", content: $content}'; }
+brain="$root/gemini/antigravity-cli/brain"
+mkdir -p "$brain/b1/.system_generated/logs" "$brain/b2/.system_generated/logs" "$root/gemini/tmp/proj/chats"
+{
+  step 0 USER_INPUT $'<USER_REQUEST>\nfix the parser\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-09-30T10:00:00Z.\n</ADDITIONAL_METADATA>'
+  jq -cn '{step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", status: "DONE", created_at: "2026-09-30T10:00:01Z", tool_calls: [{name: "run_command"}]}'
+  step 2 GENERIC $'Command exited with code 1.\n\nCommand output:\nFAIL parser.test'
+  step 3 SYSTEM_MESSAGE 'My mistake: a hook injected this line.'
+  step 4 PLANNER_RESPONSE 'The parser test fails because my earlier edit dropped the null check; restoring it.'
+} >"$brain/b1/.system_generated/logs/transcript.jsonl"
+cp "$brain/b1/.system_generated/logs/transcript.jsonl" "$brain/b1/.system_generated/logs/transcript_full.jsonl"
+{
+  step 0 USER_INPUT $'<USER_REQUEST>\n/plan [sno-oneshot] You are reading one moment\n</USER_REQUEST>'
+  step 1 PLANNER_RESPONSE 'My mistake: this is a Station one-shot run.'
+} >"$brain/b2/.system_generated/logs/transcript.jsonl"
+{
+  jq -cn '{sessionId: "s-1", projectHash: "h", startTime: "2026-09-30T10:00:00.000Z", kind: "main"}'
+  jq -cn '{id: "u0", timestamp: "2026-09-30T10:00:00.000Z", type: "user", content: [{text: "<session_context>\nThis is the Gemini CLI.\n</session_context>"}]}'
+  jq -cn '{id: "u1", timestamp: "2026-09-30T10:00:01.000Z", type: "user", content: [{text: "<hook_context>My mistake: planted context.</hook_context>\n\nrename the flag"}]}'
+  jq -cn '{id: "g1", timestamp: "2026-09-30T10:00:02.000Z", type: "gemini", content: "", toolCalls: [{id: "t1", name: "run_shell_command", status: "scheduled"}]}'
+  jq -cn '{"$set": {lastUpdated: "2026-09-30T10:00:03.000Z"}}'
+  jq -cn '{id: "g1", timestamp: "2026-09-30T10:00:02.000Z", type: "gemini", content: "", toolCalls: [{id: "t1", name: "run_shell_command", status: "error", result: [{functionResponse: {response: {output: "unknown flag --dryrun"}}}]}]}'
+  jq -cn '{id: "g2", timestamp: "2026-09-30T10:00:04.000Z", type: "gemini", content: "Checking the flag name now."}'
+  jq -cn '{id: "g3", timestamp: "2026-09-30T10:00:05.000Z", type: "gemini", content: "My mistake: this reply was rewound away."}'
+  jq -cn '{"$rewindTo": "g3"}'
+  jq -cn '{"$patch": {id: "g2", content: "The flag is --dry-run; my earlier edit used the wrong name."}}'
+} >"$root/gemini/tmp/proj/chats/session-2026-09-30T10-00-s1.jsonl"
+grun() { run self --since 2026-09-20 --gemini-dir "$root/gemini" --agent gemini --list --stats "$root/stats.jsonl"; }
+status="$(grun)"
+[[ "$status" == 0 ]] && has 'Looked at: 3 sessions (claude 0, codex 0, cursor 0, gemini 3)' && has 'Candidate moments (an agent reacting to a failure or admitting an error): 2; judged: 2' &&
+  has '  found by the agent itself: 2' || fail '--agent gemini reads agy transcripts and Gemini CLI chats, without hook injections, one-shot runs, rewound replies or the full-transcript copy'
+grep -Eq '^  SELF  gemini  transcript.jsonl: The parser test fails because my earlier edit' "$root/out" &&
+  grep -Eq '^  SELF  gemini  session-2026-09-30T10-00-s1.jsonl: The flag is --dry-run; my earlier edit used the wrong name' "$root/out" ||
+  fail '--list names both Gemini moments, the Gemini CLI one with its patched text'
+[[ "$(wc -l <"$root/agy-calls")" == 2 ]] && ! grep -Evq '^CALL --mode plan --input-format stream-json --output-format stream-json --settings \{"trustedWorkspaces":\["/[^"]+/gemini-cwd\.[0-9]+"\]\} -p=$' "$root/agy-calls" &&
+  [[ "$(sed -E 's/.*\["([^"]+)".*/\1/' "$root/agy-calls" | sort)" == "$(cut -d'|' -f1 "$root/agy-env" | sort)" ]] ||
+  fail 'each Gemini moment goes to agy once, read-only in plan mode, with the folder it runs in trusted'
+IFS='|' read -r judge_cwd judge_child <"$root/agy-env"
+[[ "$judge_child" == 1 && ! -e "$judge_cwd" ]] && jq -se 'length == 2 and all(.event == "user" and (.message.content | startswith("[sno-oneshot] You are reading one moment")))' "$root/agy-stdin" >/dev/null ||
+  fail 'agy gets the moment as a one-shot stream-json message, with Sno hooks off, from a folder removed afterwards'
+mkdir -p "$root/gemini-cli" "$root/gemini-home/.gemini"
+printf 'CREDS\n' >"$root/gemini-home/.gemini/gemini-credentials.json"
+printf '{"hooks":{"BeforeAgent":[]},"ui":{"theme":"x"}}\n' >"$root/gemini-home/.gemini/settings.json"
+cat >"$root/gemini-cli/gemini" <<'SH'
+#!/usr/bin/env bash
+printf 'CALL %s|%s|%s|%s\n' "$*" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "$(head -c 13)" >>"$FAKE_ROOT/gemini-calls"
+printf '{\n  "session_id": "s-2",\n  "response": "PROMPTED"\n}\n'
+SH
+chmod +x "$root/gemini-cli/gemini"
+status="$(HOME="$root/gemini-home" PATH="$root/gemini-cli:$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20 --gemini-dir "$root/gemini" --agent gemini --stats "$root/stats.jsonl" >"$root/out" 2>"$root/err"; echo $?)"
+[[ "$status" == 0 ]] && has '  pointed out by the user or a reviewer: 2' &&
+  [[ "$(sort -u "$root/gemini-calls")" == 'CALL -p   -o json --skip-trust --approval-mode plan|CREDS|{"ui":{"theme":"x"}}|[sno-oneshot]' ]] ||
+  fail 'without agy, Gemini CLI judges in plan mode from a throwaway home holding the login and the settings without hooks'
+status="$(PATH="$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20 --gemini-dir "$root/gemini" --agent gemini --stats "$root/stats.jsonl" >"$root/out" 2>"$root/err"; echo $?)"
+grep -q '^not judged: gemini -> the agy or gemini command is not installed' "$root/out" || fail 'with neither agy nor gemini installed, both commands are named'
+ok '--agent gemini reads Gemini conversations and judges them with agy, else Gemini CLI'
 
 # many candidates (far more than a pipe buffer) with a small limit: the report must still print
 mkdir -p "$root/big/proj"
