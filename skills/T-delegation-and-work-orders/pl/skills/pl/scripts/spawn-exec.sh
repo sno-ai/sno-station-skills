@@ -3,7 +3,7 @@
 # for a PL to start an executor).
 #
 # Needs: Linux, tmux, systemd user session (systemd-run, systemctl --user), flock, jq,
-# git, the `sno` CLI, and the chosen runtime CLI (codex, claude, hermes, openclaw or cursor-agent).
+# git, the `sno` CLI, and the chosen runtime CLI (codex, claude, hermes, openclaw, cursor-agent, or agy or gemini).
 #
 # A separate systemd service enforces the wall budget T: SIGTERM at T, then SIGKILL at
 # 1.5T. A relaunch needs a fresh spawn; a relaunch after the wall needs the owner
@@ -16,15 +16,16 @@
 #                 --addr <executor Reach address> [--lane <name>]
 #                 [--fence <file>] [--callsign <name>] [--kind executor]
 #                 [--resume <session-id>] [--log <path>]
-#                 [--runtime codex|claude|hermes|openclaw|cursor] [--window]
+#                 [--runtime codex|claude|hermes|openclaw|cursor|gemini] [--window]
 #   spawn-exec.sh -h|--help
 #
 # Required: --journey, --repo, --budget-h, --dispatch, --addr.
 # Values: --class closure|build|operate (default build);
-#         --runtime codex|claude|hermes|openclaw|cursor (default codex; pass --runtime claude when
-#         the executor should be a Claude session). hermes (the Hermes Agent CLI), openclaw
-#         (the OpenClaw CLI) and cursor (the Cursor CLI, cursor-agent) are further supported agent
-#         CLIs; they cannot resume a session.
+#         --runtime codex|claude|hermes|openclaw|cursor|gemini (default codex; pass --runtime claude
+#         when the executor should be a Claude session). hermes (the Hermes Agent CLI), openclaw
+#         (the OpenClaw CLI), cursor (the Cursor CLI, cursor-agent) and gemini (Antigravity CLI agy
+#         when installed, else Gemini CLI gemini) are further supported agent CLIs; they cannot
+#         resume a session.
 # --resume <session-id> relaunches an existing codex or claude session; other runtimes refuse it.
 # --window is accepted and ignored: tmux is the only seat channel.
 # Exit: 0 spawned; 2 usage; 3 live-session conflict;
@@ -90,7 +91,7 @@ done
   echo "spawn-exec: need --journey --repo --budget-h --dispatch" >&2; exit 2; }
 # An executor that cannot be talked to, woken, or tracked is not started: a missing or
 # malformed address is refused before the runtime starts.
-case "$runtime" in codex|claude|hermes|openclaw|cursor) : ;; *) echo "spawn-exec: unsupported runtime: $runtime" >&2; exit 2 ;; esac
+case "$runtime" in codex|claude|hermes|openclaw|cursor|gemini) : ;; *) echo "spawn-exec: unsupported runtime: $runtime" >&2; exit 2 ;; esac
 if [ -n "$resume" ]; then
   case "$runtime" in codex|claude) : ;; *)
     echo "spawn-exec: --resume is not supported for runtime $runtime (only codex and claude sessions can be resumed); nothing was started" >&2; exit 2 ;; esac
@@ -114,10 +115,15 @@ repo="$(cd -- "$repo" && pwd -P)"
 main_root="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$repo")"
 # Check every prerequisite before any resource is claimed, and report all that are missing in one message.
 missing_deps=()
-runtime_cmd="$runtime"; [ "$runtime" != cursor ] || runtime_cmd=cursor-agent   # `cursor` alone is the IDE launcher
+case "$runtime" in
+  cursor) runtime_cmd=cursor-agent ;;   # `cursor` alone is the IDE launcher
+  gemini) runtime_cmd=agy; command -v agy >/dev/null || runtime_cmd=gemini ;;   # Antigravity CLI, else Gemini CLI
+  *) runtime_cmd="$runtime" ;;
+esac
 for dep in "$runtime_cmd" tmux sno flock systemd-run systemctl jq; do
   command -v "$dep" >/dev/null || missing_deps+=("$dep")
 done
+[ "$runtime" != gemini ] || [ "${missing_deps[0]:-}" != gemini ] || missing_deps[0]='agy or gemini'
 if [ "${#missing_deps[@]}" -gt 0 ]; then
   echo "spawn-exec: missing dependency: ${missing_deps[*]} (needs Linux with tmux, a systemd user session, flock, jq, the sno CLI and the runtime CLI on PATH; nothing was started)" >&2
   exit 6
@@ -539,6 +545,12 @@ EOF
     hermes) printf '  hermes chat --yolo --query \\\n' ;;
     openclaw) printf '  openclaw tui --message \\\n' ;;
     cursor) printf '  cursor-agent --force --trust \\\n' ;;   # --trust: a fresh checkout's trust question would hold the seat
+    gemini)   # trusting the checkout skips the trust question that would hold the seat
+      if [ "$runtime_cmd" = agy ]; then
+        printf '  agy --dangerously-skip-permissions --settings %q -i \\\n' "$(jq -cn --arg dir "$repo" '{trustedWorkspaces: [$dir]}')"
+      else
+        printf '  gemini --skip-trust --approval-mode yolo -i \\\n'
+      fi ;;
   esac
   # No pipe: an interactive terminal program dies when its stdout becomes a pipe
   # (`codex ... | tee log` ends the session). The transcript is captured by tapping the
