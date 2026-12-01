@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { harvest } from './harvest.ts';
 import { loadRenderBudgets, renderTrace } from './render.ts';
@@ -214,6 +214,8 @@ test('a Gemini labeling turn runs agy in plan mode with the prompt on stdin, els
   mkdirSync(join(home, '.gemini'), { recursive: true });
   writeFileSync(join(home, '.gemini', 'gemini-credentials.json'), '{"token":"t"}');
   writeFileSync(join(home, '.gemini', 'installation_id'), 'install-1');
+  // An API-key login lives in ~/.gemini/.env; without it Gemini CLI exits 41 (measured on a real API-key login).
+  writeFileSync(join(home, '.gemini', '.env'), 'GEMINI_API_KEY=key-1\n');
   writeFileSync(join(home, '.gemini', 'settings.json'), JSON.stringify({ general: { vimMode: true }, hooks: { SessionStart: [] } }));
   const config = fixtureConfig({ gemini_root: join(home, '.gemini') });
   const store = makeStore(config);
@@ -231,6 +233,7 @@ test('a Gemini labeling turn runs agy in plan mode with the prompt on stdin, els
   } finally { process.env.HOME = previousHome; process.env.PATH = previousPath; }
   const loopHome = join(store, '.loop-home', 'gemini');
   assert.equal(readFileSync(join(loopHome, '.gemini', 'gemini-credentials.json'), 'utf8'), '{"token":"t"}');
+  assert.equal(readFileSync(join(loopHome, '.gemini', '.env'), 'utf8'), 'GEMINI_API_KEY=key-1\n');
   assert.deepEqual(JSON.parse(readFileSync(join(loopHome, '.gemini', 'settings.json'), 'utf8')), { general: { vimMode: true } },
     'the isolated settings carry no hooks');
 
@@ -273,4 +276,17 @@ console.log(JSON.stringify({ event: 'result', result: process.env.FAKE_GEMINI ==
     delete process.env.FAKE_GEMINI;
     process.env.PATH = previousPath;
   }
+});
+
+test('the sno rem-reflect launcher, installed alone, finds the program in the Gemini skills folder', () => {
+  const home = tmp('gemini-only-home');
+  const installed = join(home, '.gemini', 'skills', 'rem-reflect', 'scripts');
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(join(installed, 'rem-reflect.ts'), "console.log(`ran ${process.argv.slice(2).join(' ')}`);\n");
+  const bin = tmp('launcher-bin');
+  copyFileSync(fileURLToPath(new URL('./rem-reflect', import.meta.url)), join(bin, 'rem-reflect'));
+  const result = spawnSync('bash', [join(bin, 'rem-reflect'), 'status'], { encoding: 'utf8',
+    env: { HOME: home, PATH: `${dirname(process.execPath)}:${SYSTEM_PATH}` } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'ran status\n');
 });
