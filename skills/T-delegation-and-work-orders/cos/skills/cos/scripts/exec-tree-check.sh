@@ -19,6 +19,11 @@
 # usage: exec-tree-check.sh <work-or-executor-pattern>
 # exit 0 = real work · 2 = only keepalive shells · 3 = no process at all
 set -u
+case "${1:-}" in
+  -h|--help)
+    sed -n '1d; /^set -u$/q; s/^# \{0,1\}//p' -- "$0"
+    exit 0 ;;
+esac
 if [ ! -d /proc/$$ ] || ! command -v pgrep >/dev/null 2>&1 || ! command -v pstree >/dev/null 2>&1; then
   echo "exec-tree-check: requires Linux (/proc) with pgrep and pstree installed" >&2; exit 69
 fi
@@ -45,7 +50,7 @@ while read -r c; do
   comm=$(cat "/proc/$c/comm" 2>/dev/null)
   case "$comm" in tmux*|systemd|init) continue ;; esac
   pids+=("$c")
-done < <(pgrep -f "$pat" 2>/dev/null)
+done < <(pgrep -f -- "$pat" 2>/dev/null)
 
 ((${#pids[@]})) || { echo "NO-PROCESS  nothing matches: $pat"; exit 3; }
 
