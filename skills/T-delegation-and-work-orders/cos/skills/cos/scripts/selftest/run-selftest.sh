@@ -55,3 +55,18 @@ if [[ $status != 2 || -n "$out" ||
     exit 1
 fi
 printf 'cos-since: help and no-argument checks pass\n'
+
+tree="$HERE/../exec-tree-check.sh"
+
+for flag in -h --help; do
+    status=0
+    out="$(PATH="$tmp" "$BASH" "$tree" "$flag" 2>"$tmp/stderr")" || status=$?
+    if [[ $status != 0 || -s "$tmp/stderr" || $'\n'$out == *$'\n#'* ||
+        $out != "exec-tree-check.sh — is an executor REAL WORK, or a wrapper holding a keepalive sleep?"$'\n'* ||
+        $out != *$'\n'"exit 0 = real work · 2 = only keepalive shells · 3 = no process at all" ]]; then
+        printf 'exec-tree-check %s: unexpected help (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$flag" "$status" "$out" "$(<"$tmp/stderr")" >&2
+        exit 1
+    fi
+done
+printf 'exec-tree-check: help checks pass\n'
