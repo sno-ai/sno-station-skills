@@ -586,6 +586,20 @@ check "review-findings.sh prints clean help with -h and --help" case_help \
 check "run-adversarial-review.sh prints clean help with -h and --help" case_help \
     run-adversarial-review.sh 'run-adversarial-review.sh <file1> [<file2> ...]'
 
+case_findings_help_no_file() {
+    local flag home rc
+    for flag in -h --help; do
+        home="$ROOT/findings-help-$flag"
+        FINDINGS_FILE= HOME="$home" bash "$HERE/../review-findings.sh" "$flag" >/dev/null 2>&1 || return 1
+        [[ ! -e "$home" ]] || return 1
+    done
+    home="$ROOT/findings-help-no-args"
+    rc=0
+    FINDINGS_FILE= HOME="$home" bash "$HERE/../review-findings.sh" >/dev/null 2>&1 || rc=$?
+    [[ "$rc" -eq 2 && ! -e "$home" ]]
+}
+check "findings help and no-argument usage create no state file" case_findings_help_no_file
+
 # ---- 13. the report is kept somewhere durable, and the ledger points at it --
 # A finding written to /tmp can be lost.
 case_archive() {
