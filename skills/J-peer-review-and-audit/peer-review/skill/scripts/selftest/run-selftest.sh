@@ -586,6 +586,19 @@ check "review-findings.sh prints clean help with -h and --help" case_help \
 check "run-adversarial-review.sh prints clean help with -h and --help" case_help \
     run-adversarial-review.sh 'run-adversarial-review.sh <file1> [<file2> ...]'
 
+case_findings_help_no_state() {
+    local home="$ROOT/findings-help-home" script="$HERE/../review-findings.sh" rc=0
+    HOME="$home" FINDINGS_FILE='' bash "$script" -h >/dev/null || return 1
+    HOME="$home" FINDINGS_FILE='' bash "$script" --help >/dev/null || return 1
+    HOME="$home" FINDINGS_FILE='' bash "$script" >/dev/null || rc=$?
+    [[ "$rc" -eq 2 ]] || return 1
+    if [[ -e "$home" ]]; then
+        printf 'review-findings.sh created HOME while printing usage\n' >&2
+        return 1
+    fi
+}
+check "review-findings.sh prints usage without creating state" case_findings_help_no_state
+
 # ---- 13. the report is kept somewhere durable, and the ledger points at it --
 # A finding written to /tmp can be lost.
 case_archive() {
