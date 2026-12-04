@@ -20,8 +20,6 @@
 # `undecided`.
 set -Eeuo pipefail
 
-FINDINGS_FILE="${FINDINGS_FILE:-$HOME/.local/state/codex-reviews/findings.jsonl}"
-
 print_help() {
     sed -n '2,/^set -Eeuo pipefail$/p' "$0" | sed '$d;s/^# \{0,1\}//'
 }
@@ -35,6 +33,7 @@ case "$cmd" in
     *) echo "review-findings: unknown command '$cmd'" >&2; exit 2 ;;
 esac
 
+FINDINGS_FILE="${FINDINGS_FILE:-$HOME/.local/state/codex-reviews/findings.jsonl}"
 mkdir -p "$(dirname "$FINDINGS_FILE")" 2>/dev/null || true
 touch "$FINDINGS_FILE" 2>/dev/null || true
 
