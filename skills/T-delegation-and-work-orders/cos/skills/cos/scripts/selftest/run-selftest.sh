@@ -70,3 +70,34 @@ for flag in -h --help; do
     fi
 done
 printf 'exec-tree-check: help checks pass\n'
+
+claim="$HERE/../cos-claim.sh"
+claim_failed=0
+for flag in -h --help; do
+    status=0
+    env -u HOME -u SNO_PL_REGISTRY -u SNO_REACH_ROOT PATH="$tmp" \
+        "$BASH" "$claim" "$flag" >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+    out="$(<"$tmp/stdout")"
+    if [[ $status != 0 || -s "$tmp/stderr" || $'\n'$out == *$'\n#'* ||
+        $out != 'The only sanctioned writer for the owning_cos column.'$'\n'* ||
+        $(tail -n 1 "$tmp/stdout") != 'Refusals are fail-closed and name the exact next command.' ]]; then
+        printf 'cos-claim %s: unexpected help (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$flag" "$status" "$out" "$(<"$tmp/stderr")" >&2
+        claim_failed=1
+    fi
+done
+
+for tool in flock jq sno awk hostname; do
+    printf '#!/bin/sh\nexit 0\n' >"$tmp/$tool"
+    chmod +x "$tmp/$tool"
+done
+status=0
+PATH="$tmp" "$BASH" "$claim" unknown-verb >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+if [[ $status != 64 || -s "$tmp/stdout" ||
+    $(<"$tmp/stderr") != 'cos-claim: usage: cos-claim.sh <whoami|show|reap <repo>|open <repo>|claim <repo>|release <repo> [seat]|register [seat]|resolve <repo> [--lane <lane>]>' ]]; then
+    printf 'cos-claim with unknown verb: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
+        "$status" "$(<"$tmp/stdout")" "$(<"$tmp/stderr")" >&2
+    claim_failed=1
+fi
+((claim_failed == 0)) || exit 1
+printf 'cos-claim: help and unknown-verb checks pass\n'
