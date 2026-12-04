@@ -70,3 +70,32 @@ for flag in -h --help; do
     fi
 done
 printf 'exec-tree-check: help checks pass\n'
+
+claim="$HERE/../cos-claim.sh"
+
+for flag in -h --help; do
+    status=0
+    out="$(PATH="$tmp" "$BASH" "$claim" "$flag" 2>"$tmp/stderr")" || status=$?
+    if [[ $status != 0 || -s "$tmp/stderr" || $'\n'$out == *$'\n#'* ||
+        $out != 'The only sanctioned writer for the owning_cos column.'$'\n'* ||
+        $out != *$'\n''Refusals are fail-closed and name the exact next command.' ||
+        $out == *'set -Eeuo pipefail'* || $out == *'for tool in flock'* ]]; then
+        printf 'cos-claim %s: unexpected help (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$flag" "$status" "$out" "$(<"$tmp/stderr")" >&2
+        exit 1
+    fi
+done
+
+for prog in flock jq sno awk hostname; do
+    printf '#!/bin/sh\nexit 0\n' >"$tmp/$prog"
+    chmod +x "$tmp/$prog"
+done
+
+status=0
+out="$(PATH="$tmp" "$BASH" "$claim" nonsense 2>"$tmp/stderr")" || status=$?
+if [[ $status != 64 || -n "$out" || $(<"$tmp/stderr") != *'usage: cos-claim.sh'* ]]; then
+    printf 'cos-claim unknown verb: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
+        "$status" "$out" "$(<"$tmp/stderr")" >&2
+    exit 1
+fi
+printf 'cos-claim: help and unknown-verb checks pass\n'

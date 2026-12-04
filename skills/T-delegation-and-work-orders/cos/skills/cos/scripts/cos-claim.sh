@@ -19,6 +19,12 @@
 
 set -Eeuo pipefail
 
+case "${1:-}" in
+    -h|--help)
+        sed -n '1d; /^set -Eeuo pipefail$/q; s/^# \{0,1\}//p' -- "$0"
+        exit 0 ;;
+esac
+
 for tool in flock jq sno awk; do
     command -v "$tool" >/dev/null 2>&1 || {
         printf 'cos-claim: %s is required but not installed (this script needs flock, jq, sno, awk)\n' "$tool" >&2
