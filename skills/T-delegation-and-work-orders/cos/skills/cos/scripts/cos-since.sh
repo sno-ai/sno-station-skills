@@ -15,7 +15,7 @@ set -uo pipefail
 
 case "${1:-}" in
 	-h|--help)
-		sed -n '2,/^$/p' -- "$0" | sed '$d;s/^# \{0,1\}//'
+		sed -n '2,/^$/p' < "$0" | sed '$d;s/^# \{0,1\}//'
 		exit ;;
 esac
 

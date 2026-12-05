@@ -29,7 +29,7 @@ while (($#)); do
     case "$1" in
         --lines) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--lines needs a number"; lines="$2"; shift 2 ;;
         -h|--help)
-            sed -n '2,/^set -Eeuo pipefail$/p' -- "$0" | sed '$d;s/^# \{0,1\}//'
+            sed -n '2,/^set -Eeuo pipefail$/p' < "$0" | sed '$d;s/^# \{0,1\}//'
             exit 0 ;;
         -*) die "unknown flag: $1" ;;
         *) [[ -z "$target" ]] || die "one target only"; target="$1"; shift ;;

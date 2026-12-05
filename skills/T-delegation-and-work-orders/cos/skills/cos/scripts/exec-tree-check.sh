@@ -21,7 +21,7 @@
 set -u
 case "${1:-}" in
   -h|--help)
-    sed -n '1d; /^set -u$/q; s/^# \{0,1\}//p' -- "$0"
+    sed -n '1d; /^set -u$/q; s/^# \{0,1\}//p' < "$0"
     exit 0 ;;
 esac
 if [ ! -d /proc/$$ ] || ! command -v pgrep >/dev/null 2>&1 || ! command -v pstree >/dev/null 2>&1; then
