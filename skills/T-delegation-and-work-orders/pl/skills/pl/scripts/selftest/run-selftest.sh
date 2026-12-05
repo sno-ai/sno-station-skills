@@ -99,4 +99,23 @@ if [[ "$status" -ne 64 || $(<"$test_dir/stderr") != 'attempt-gate: unknown subco
     exit 1
 fi
 
+doctor="$selftest_dir/../docker-env-doctor.sh"
+mkdir -- "$test_dir/bare-bin"
+ln -s -- "$(command -v sed)" "$test_dir/bare-bin/sed"
+for flag in -h --help; do
+    status=0
+    PATH="$test_dir/bare-bin" "$BASH" "$doctor" "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]]; then
+        printf 'docker-env-doctor.sh %s: expected exit 0 and empty stderr without docker on PATH, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+    if grep -Eq '^(#|set -)' "$test_dir/stdout" ||
+        ! grep -Fxq 'docker-env-doctor.sh — deterministic start/restart verdict for dev Docker services.' "$test_dir/stdout" ||
+        ! grep -Fxq 'Exit codes: 0 = action allowed (START or RESTART_OK) / executed successfully' "$test_dir/stdout"; then
+        printf 'docker-env-doctor.sh %s: expected the uncommented help header\n' "$flag" >&2
+        exit 1
+    fi
+done
+
 printf 'pl rule contract passed\n'

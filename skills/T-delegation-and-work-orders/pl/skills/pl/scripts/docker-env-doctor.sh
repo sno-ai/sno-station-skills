@@ -42,6 +42,11 @@ COUNTER_REQUIRED_RE="${ENV_DOCTOR_COUNTER_REQUIRED_RE:-}"
 COUNTER_KEY_RE='queue|pending|in_?flight|active'
 set -uo pipefail
 
+# The header comment above is the help text; answer it before any tool check, so it prints without Docker too.
+case "${1:-}" in
+  -h|--help) exec sed -n '1d; /^#/!q; s/^# \{0,1\}//p' < "$0" ;;
+esac
+
 die() { echo "docker-env-doctor: $*" >&2; exit 2; }
 # GNU grep -P, date -d, find -newermt and setsid carry its safety checks; BSD tools would
 # turn several of them into silent blanks, so other systems are refused outright.
