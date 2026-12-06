@@ -99,4 +99,57 @@ if [[ "$status" -ne 64 || $(<"$test_dir/stderr") != 'attempt-gate: unknown subco
     exit 1
 fi
 
+mkdir -- "$test_dir/bin"
+ln -s -- "$(command -v sed)" "$test_dir/bin/sed"
+cat >"$test_dir/docker-help" <<'HELP'
+docker-env-doctor.sh — deterministic start/restart verdict for dev Docker services.
+Agents should not restart a running service without a RESTART_OK verdict from this
+script: the decision is code, not model discretion.
+Needs: docker, jq, curl, flock, ss, git, GNU coreutils/findutils (checked at start).
+
+Modes:
+  docker-env-doctor.sh <service>                 judge only (prints verdict)
+  docker-env-doctor.sh <service> --want start|restart   judge a specific intent
+  docker-env-doctor.sh <service> --execute       judge under a per-service file
+      lock and, if the verdict allows, run the graceful rebuild IMMEDIATELY in
+      the same lock scope (closes the verdict→action race window).
+      ENV_DOCTOR_REBUILD_CMD may name an executable that accepts the service;
+      otherwise --execute uses docker compose up -d --build --force-recreate.
+      Residual risk stated openly: external clients submitting new work do not
+      consult the lock — that gap is inherent to any restart tool; the lock
+      reduces the window to the revalidate→rebuild instant.
+      The lock file lives in ${SNO_SCRATCH:-${TMPDIR:-/tmp}}.
+
+Optional settings: ENV_DOCTOR_REBUILD_CMD (above); ENV_DOCTOR_COUNTER_REQUIRED_RE (services
+matching it must pass a work-counter probe); ENV_DOCTOR_QUEUES (space-separated Redis queues
+to check for pending work).
+
+FAIL-CLOSED PRINCIPLE: this script
+authorizes touching live services, so every signal it cannot POSITIVELY
+verify blocks the action (INDETERMINATE). Command success is checked
+separately from empty results everywhere, including the matchers.
+
+Exit codes: 0 = action allowed (START or RESTART_OK) / executed successfully
+            3 = BLOCKED_BUSY    (someone else's work is on the service)
+            4 = NO_GROUNDS      (running fine; no restart justification)
+            5 = INDETERMINATE   (a safety signal could not be verified; no action)
+            2 = usage/resolution/lock error
+
+Locked thresholds (env-overridable only for tests, never in dispatches):
+HELP
+for flag in -h --help; do
+    status=0
+    PATH="$test_dir/bin" "$BASH" "$selftest_dir/../docker-env-doctor.sh" "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]]; then
+        printf 'docker-env-doctor.sh %s: expected exit 0 and empty stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+    if ! diff -u "$test_dir/docker-help" "$test_dir/stdout"; then
+        printf 'docker-env-doctor.sh %s: expected only the uncommented help header\n' "$flag" >&2
+        exit 1
+    fi
+done
+
 printf 'pl rule contract passed\n'
