@@ -26,7 +26,7 @@
 set -euo pipefail
 
 print_help() {
-  sed -n '2,/^set -euo pipefail$/p' -- "$0" | sed '$d;s/^# \{0,1\}//'
+  sed -n '2,/^set -euo pipefail$/p' < "$0" | sed '$d;s/^# \{0,1\}//'
 }
 
 case "${1:-}" in
