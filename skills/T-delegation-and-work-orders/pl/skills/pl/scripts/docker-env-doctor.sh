@@ -32,7 +32,7 @@
 #             5 = INDETERMINATE   (a safety signal could not be verified; no action)
 #             2 = usage/resolution/lock error
 #
-# Locked thresholds (env-overridable only for tests, never in dispatches):
+# Locked thresholds (env-overridable only for tests, never in dispatches): error log window 10m (ENV_DOCTOR_ERR_WINDOW), 20 error lines in it (ENV_DOCTOR_ERR_THRESHOLD), traffic window 5m (ENV_DOCTOR_BUSY_WINDOW).
 ERR_WINDOW="${ENV_DOCTOR_ERR_WINDOW:-10m}"      # error log window
 ERR_THRESHOLD="${ENV_DOCTOR_ERR_THRESHOLD:-20}" # error lines in window
 BUSY_WINDOW="${ENV_DOCTOR_BUSY_WINDOW:-5m}"     # traffic window
