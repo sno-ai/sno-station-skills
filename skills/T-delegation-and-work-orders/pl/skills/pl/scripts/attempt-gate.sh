@@ -26,7 +26,7 @@
 set -Eeuo pipefail
 
 usage() {
-  sed -n '2,/^set -Eeuo pipefail$/p' -- "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'
+  sed -n '2,/^set -Eeuo pipefail$/p' < "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'
 }
 
 [[ $# -ge 1 ]] || { usage >&2; exit 64; }
