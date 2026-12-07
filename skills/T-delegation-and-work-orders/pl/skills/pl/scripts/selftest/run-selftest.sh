@@ -135,7 +135,7 @@ Exit codes: 0 = action allowed (START or RESTART_OK) / executed successfully
             5 = INDETERMINATE   (a safety signal could not be verified; no action)
             2 = usage/resolution/lock error
 
-Locked thresholds (env-overridable only for tests, never in dispatches):
+Locked thresholds (env-overridable only for tests, never in dispatches): error log window 10m (ENV_DOCTOR_ERR_WINDOW), 20 error lines in it (ENV_DOCTOR_ERR_THRESHOLD), traffic window 5m (ENV_DOCTOR_BUSY_WINDOW).
 HELP
 for flag in -h --help; do
     status=0
