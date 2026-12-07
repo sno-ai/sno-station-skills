@@ -47,6 +47,7 @@ case "${1:-}" in
 esac
 
 die() { echo "docker-env-doctor: $*" >&2; exit 2; }
+SVC="${1:-}"; [ -n "$SVC" ] || die "usage: docker-env-doctor.sh <service> [--want start|restart | --execute]"
 # GNU grep -P, date -d, find -newermt and setsid carry its safety checks; BSD tools would
 # turn several of them into silent blanks, so other systems are refused outright.
 [ "$(uname -s)" = Linux ] || die "needs Linux with GNU grep, date, find and setsid (this host runs $(uname -s)); no verdict was given and nothing was touched"
@@ -54,7 +55,6 @@ for tool in docker jq grep curl find date flock mktemp ss; do
   command -v "$tool" >/dev/null || die "required tool missing: $tool"
 done
 
-SVC="${1:-}"; [ -n "$SVC" ] || die "usage: docker-env-doctor.sh <service> [--want start|restart | --execute]"
 # Some dev containers carry the checkout directory name as a prefix.
 PROJ="$(basename -- "$(git rev-parse --show-toplevel 2>/dev/null)")"
 WANT="auto"; EXECUTE=0
