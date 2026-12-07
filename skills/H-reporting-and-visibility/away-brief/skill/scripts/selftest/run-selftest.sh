@@ -27,5 +27,14 @@ if missing:
     raise SystemExit(f"missing away-brief rules: {', '.join(missing)}")
 PY
 
+for option in --since --repo --charters --as; do
+    status=0
+    output="$(bash "$skill_dir/scripts/away-brief" run "$option" 2>&1 >/dev/null)" || status=$?
+    if [[ "$status" != 2 || "$output" != 'usage: sno away-brief run '* ]]; then
+        printf 'away-brief run %s: expected usage on stderr and exit 2, got exit %s\n%s\n' "$option" "$status" "$output" >&2
+        exit 1
+    fi
+done
+
 bash "$skill_dir/scripts/away-brief.t"
 printf 'away-brief text contract and behaviour test passed\n'
