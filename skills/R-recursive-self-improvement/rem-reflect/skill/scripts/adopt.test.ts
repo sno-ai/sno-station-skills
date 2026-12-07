@@ -48,6 +48,9 @@ test('--help shows command flags and exits 0', () => {
   for (const flag of ['--agent', '--print', '--all-projects', '--this-project']) {
     assert.ok(help.stdout.includes(flag), `missing ${flag} in help output`);
   }
+  for (const kind of ['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini']) {
+    assert.ok(help.stdout.includes(kind), `missing ${kind} in help output`);
+  }
 });
 
 test('verdict command refuses values outside accept, reject, and tbd', () => {
