@@ -47,8 +47,6 @@ case "${1:-}" in
 esac
 
 die() { echo "docker-env-doctor: $*" >&2; exit 2; }
-# A missing service name is a usage error: answer it before the platform and tool
-# checks, so that is what a caller without the tools (or on another OS) sees.
 SVC="${1:-}"; [ -n "$SVC" ] || die "usage: docker-env-doctor.sh <service> [--want start|restart | --execute]"
 # GNU grep -P, date -d, find -newermt and setsid carry its safety checks; BSD tools would
 # turn several of them into silent blanks, so other systems are refused outright.

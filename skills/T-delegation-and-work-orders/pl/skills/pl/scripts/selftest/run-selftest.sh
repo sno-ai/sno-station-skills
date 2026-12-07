@@ -156,8 +156,8 @@ status=0
 PATH="$test_dir/bin" "$BASH" "$selftest_dir/../docker-env-doctor.sh" \
     >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
 if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
-    [[ "$(<"$test_dir/stderr")" != 'docker-env-doctor: usage: docker-env-doctor.sh <service> [--want start|restart | --execute]' ]]; then
-    printf 'docker-env-doctor.sh with no argument: expected exit 2, empty stdout and the usage line on stderr, got exit %s\n' "$status" >&2
+    ! cmp -s - "$test_dir/stderr" <<< 'docker-env-doctor: usage: docker-env-doctor.sh <service> [--want start|restart | --execute]'; then
+    printf 'docker-env-doctor.sh with no arguments: expected exit 2, empty stdout and only the usage line on stderr, got exit %s\n' "$status" >&2
     cat -- "$test_dir/stderr" >&2
     exit 1
 fi
