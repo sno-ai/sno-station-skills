@@ -45,11 +45,14 @@ status="$(run)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] ||
 status="$(run --help)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] || fail '--help prints usage and exits 0'
 status="$(run run --nope)"; [[ "$status" == 2 ]] || fail 'an unknown option exits 2'
 status="$(run run --since banana --stats "$root/stats.jsonl" --findings "$root/findings.jsonl")"; [[ "$status" == 2 ]] || fail 'an unreadable --since exits 2'
-for opt in --since --stats --findings --limit --agent --claude-dir --codex-dir --cursor-dir --gemini-dir; do
-    status="$(run run $opt)"
-    [[ "$status" == 2 ]] && grep -q '^usage:' "$root/err" || fail "$opt as the last argument prints usage on stderr and exits 2"
-done
 ok 'usage: no arguments and --help exit 0, wrong input exits 2'
+
+for option in --since --stats --findings --limit --agent --claude-dir --codex-dir --cursor-dir --gemini-dir; do
+  status="$(run run "$option")"
+  [[ "$status" == 2 ]] && grep -q '^usage: sno catch-report run ' "$root/err" ||
+    fail "$option without a value must print usage to stderr and exit 2 (got $status)"
+done
+ok 'usage: all value options without a value print usage to stderr and exit 2'
 
 status="$(run run --since 2026-09-20 --stats "$root/stats.jsonl" --findings "$root/findings.jsonl")"
 [[ "$status" == 0 ]] || fail "report exits 0 (got $status)"

@@ -49,16 +49,16 @@ FINDINGS="${FINDINGS_FILE:-$HOME/.local/state/codex-reviews/findings.jsonl}"
 CLAUDE_DIR="$HOME/.claude/projects" CODEX_DIR="$HOME/.codex/sessions" CURSOR_DIR="$HOME/.cursor/projects" GEMINI_DIR="$HOME/.gemini"
 while (( $# )); do
   case "$1" in
-    --since) [[ $# -ge 2 ]] || usage; SINCE="${2:-}"; shift 2 ;;
-    --stats) [[ $# -ge 2 ]] || usage; STATS="${2:-}"; shift 2 ;;
-    --findings) [[ $# -ge 2 ]] || usage; FINDINGS="${2:-}"; shift 2 ;;
-    --limit) [[ $# -ge 2 ]] || usage; LIMIT="${2:-}"; shift 2 ;;
-    --agent) [[ $# -ge 2 ]] || usage; AGENT="${2:-}"; shift 2 ;;
+    --since) [[ $# -ge 2 ]] || usage; SINCE="$2"; shift 2 ;;
+    --stats) [[ $# -ge 2 ]] || usage; STATS="$2"; shift 2 ;;
+    --findings) [[ $# -ge 2 ]] || usage; FINDINGS="$2"; shift 2 ;;
+    --limit) [[ $# -ge 2 ]] || usage; LIMIT="$2"; shift 2 ;;
+    --agent) [[ $# -ge 2 ]] || usage; AGENT="$2"; shift 2 ;;
     --list) LIST=1; shift ;;
-    --claude-dir) [[ $# -ge 2 ]] || usage; CLAUDE_DIR="${2:-}"; shift 2 ;;
-    --codex-dir) [[ $# -ge 2 ]] || usage; CODEX_DIR="${2:-}"; shift 2 ;;
-    --cursor-dir) [[ $# -ge 2 ]] || usage; CURSOR_DIR="${2:-}"; shift 2 ;;
-    --gemini-dir) [[ $# -ge 2 ]] || usage; GEMINI_DIR="${2:-}"; shift 2 ;;
+    --claude-dir) [[ $# -ge 2 ]] || usage; CLAUDE_DIR="$2"; shift 2 ;;
+    --codex-dir) [[ $# -ge 2 ]] || usage; CODEX_DIR="$2"; shift 2 ;;
+    --cursor-dir) [[ $# -ge 2 ]] || usage; CURSOR_DIR="$2"; shift 2 ;;
+    --gemini-dir) [[ $# -ge 2 ]] || usage; GEMINI_DIR="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
     *) printf 'catch-report: unknown option %s\n' "$1" >&2; usage ;;
   esac
