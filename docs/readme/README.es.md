@@ -274,9 +274,9 @@ completo con enlaces está en [skills/README.md](../../skills/README.md).
 
 #### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — un revisor del otro proveedor, y vuelta a corregir hasta que quede limpio
 
-- **Independiente de verdad.** La revisión corre en una sesión nueva sin nada de la conversación
-  del autor, y prefiere la CLI del otro proveedor. Con una sola CLI instalada sigue funcionando,
-  en una sesión nueva, y avisa en su primera línea de que fue una revisión del mismo proveedor.
+- **Independiente de verdad.** La revisión corre en una sesión nueva sin nada de la
+  conversación del autor, y solo cuenta una respuesta de otro proveedor. No hay alternativa
+  del mismo proveedor.
 - **Va a por lo que de verdad te cuesta caro.** Primero recorre el camino normal, con las entradas
   reales que produce tu sistema, antes de gastar un solo minuto en casos límite exóticos. La
   pérdida de datos, los resultados erróneos que nadie nota y los flujos principales rotos van
