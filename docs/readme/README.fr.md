@@ -279,9 +279,8 @@ dans [skills/README.md](../../skills/README.md).
 #### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — un relecteur de l'autre éditeur, et des allers-retours jusqu'à ce que ce soit propre
 
 - **Vraiment indépendant.** La relecture tourne dans une session neuve, sans rien de la
-  conversation de l'auteur, et privilégie la CLI de l'autre éditeur. Avec une seule CLI
-  installée, elle tourne quand même, dans une session neuve, et annonce dès la première ligne
-  qu'il s'agit d'une relecture par le même éditeur.
+  conversation de l'auteur, et seule une réponse d'un autre éditeur compte. Il n'y a pas de
+  repli vers le même éditeur.
 - **Traque ce qui vous coûte vraiment.** Elle parcourt d'abord le chemin ordinaire, avec les
   vraies entrées que produit votre système, avant de passer une seule minute sur des cas limites
   exotiques. Perte de données, résultats faux sans bruit et parcours principaux cassés passent en

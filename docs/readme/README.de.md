@@ -280,9 +280,8 @@ vollständigen Index mit Links findest du in [skills/README.md](../../skills/REA
 #### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — ein Reviewer vom anderen Anbieter, und nachbessern, bis alles sauber ist
 
 - **Wirklich unabhängig.** Das Review läuft in einer frischen Sitzung ohne das Gespräch des
-  Autors und nimmt bevorzugt die CLI des anderen Anbieters. Ist nur eine CLI installiert, läuft
-  es trotzdem, in einer frischen Sitzung, und sagt gleich in der ersten Zeile, dass es ein Review
-  vom selben Anbieter war.
+  Autors, und nur eine Antwort eines anderen Anbieters zählt. Es gibt keinen Fallback auf
+  denselben Anbieter.
 - **Jagt, was dich wirklich etwas kostet.** Erst geht es den normalen Weg ab, mit den echten
   Eingaben, die dein System erzeugt, bevor es auch nur eine Minute an exotische Randfälle
   verschwendet. Datenverlust, stillschweigend falsche Ergebnisse und kaputte Hauptabläufe kommen
