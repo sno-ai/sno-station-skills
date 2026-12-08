@@ -162,4 +162,15 @@ if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
     exit 1
 fi
 
+lane_resolve="$selftest_dir/../lane-resolve.sh"
+for option in --repo --lane --field; do
+    status=0
+    bash "$lane_resolve" "$option" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" || $(<"$test_dir/stderr") != "lane-resolve: $option needs a value" ]]; then
+        printf 'lane-resolve.sh %s as the last argument: expected exit 64 and the needs-a-value error, got exit %s\n' "$option" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 printf 'pl rule contract passed\n'
