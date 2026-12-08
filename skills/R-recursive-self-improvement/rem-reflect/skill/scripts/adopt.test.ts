@@ -48,9 +48,11 @@ test('--help shows command flags and exits 0', () => {
   for (const flag of ['--agent', '--print', '--all-projects', '--this-project']) {
     assert.ok(help.stdout.includes(flag), `missing ${flag} in help output`);
   }
-  for (const kind of ['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini']) {
-    assert.ok(help.stdout.includes(kind), `missing ${kind} in help output`);
-  }
+  const lines = help.stdout.split('\n');
+  assert.equal(lines.find(line => line.startsWith('  lesson ')),
+    '  lesson <lesson-id> [--session <id>] --agent claude-code|codex|hermes|openclaw|cursor|gemini --cwd <dir>');
+  assert.equal(lines.find(line => line.startsWith('  recall --agent cursor')),
+    '  recall --agent cursor|gemini [--first-message]');
 });
 
 test('verdict command refuses values outside accept, reject, and tbd', () => {
