@@ -45,9 +45,9 @@ export const messages = {
   reject <proposal-id|lesson-id>
   tbd <proposal-id|lesson-id>
   recall --agent claude-code|codex|hermes|openclaw [--first-message] [--session <id>] [--cwd <dir>]
-  recall --agent cursor [--first-message]
+  recall --agent cursor|gemini [--first-message]
   recall install
-  lesson <lesson-id> [--session <id>] --agent <kind> --cwd <dir>
+  lesson <lesson-id> [--session <id>] --agent claude-code|codex|hermes|openclaw|cursor|gemini --cwd <dir>
   status
   install-hooks --print`,
 };

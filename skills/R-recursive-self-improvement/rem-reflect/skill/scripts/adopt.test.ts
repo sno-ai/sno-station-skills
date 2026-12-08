@@ -45,7 +45,8 @@ test('--help shows command flags and exits 0', () => {
   const { run } = commandHarness(makeStore(fixtureConfig()));
   const help = run(['--help']);
   assert.equal(help.status, 0, help.stderr);
-  for (const flag of ['--agent', '--print', '--all-projects', '--this-project']) {
+  for (const flag of ['--agent', '--print', '--all-projects', '--this-project',
+    'claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini']) {
     assert.ok(help.stdout.includes(flag), `missing ${flag} in help output`);
   }
 });
