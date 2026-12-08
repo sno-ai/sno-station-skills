@@ -112,11 +112,15 @@ status="$(run)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] ||
 status="$(run --help)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] || fail '--help prints usage and exits 0'
 status="$(run run --nope)"; [[ "$status" == 2 ]] || fail 'an unknown option exits 2'
 status="$(run run --since banana --repo "$repo")"; [[ "$status" == 2 ]] || fail 'an unreadable --since exits 2'
-for opt in --since --repo --charters --as; do
-    status="$(run run $opt)"
-    [[ "$status" == 2 ]] && grep -q '^usage:' "$root/err" || fail "$opt as the last argument prints usage on stderr and exits 2"
-done
 ok 'usage: no arguments and --help exit 0, wrong input exits 2'
+for mode in run mark; do
+    for option in --since --repo --charters --as; do
+        status="$(run "$mode" "$option")"
+        [[ "$status" == 2 ]] && grep -Fxq 'usage: sno away-brief run [--since 12h|2d|30m|<date>] [--repo DIR]... [--charters DIR]... [--as <seat>]' "$root/err" ||
+            fail "$mode $option without a value must print usage on stderr and exit 2 (got $status)"
+        ok "$mode $option without a value prints usage on stderr and exits 2"
+    done
+done
 
 # ---- the page
 status="$(run run --since 12h --repo "$repo" --as me@host)"

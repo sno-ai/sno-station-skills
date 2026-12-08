@@ -39,10 +39,10 @@ SINCE=12h SEAT="${SNO_REACH_ADDR:-}"
 repos=() dirs=()
 while (( $# )); do
   case "$1" in
-    --since) [[ $# -ge 2 ]] || usage; SINCE="${2:-}"; shift 2 ;;
-    --repo) [[ $# -ge 2 ]] || usage; repos+=("${2:-}"); shift 2 ;;
-    --charters) [[ $# -ge 2 ]] || usage; dirs+=("${2:-}"); shift 2 ;;
-    --as) [[ $# -ge 2 ]] || usage; SEAT="${2:-}"; shift 2 ;;
+    --since) [[ $# -ge 2 ]] || usage; SINCE="$2"; shift 2 ;;
+    --repo) [[ $# -ge 2 ]] || usage; repos+=("$2"); shift 2 ;;
+    --charters) [[ $# -ge 2 ]] || usage; dirs+=("$2"); shift 2 ;;
+    --as) [[ $# -ge 2 ]] || usage; SEAT="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
     *) printf 'away-brief: unknown option %s\n' "$1" >&2; usage ;;
   esac
