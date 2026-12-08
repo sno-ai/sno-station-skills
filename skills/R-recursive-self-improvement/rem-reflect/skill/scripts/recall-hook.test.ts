@@ -86,7 +86,11 @@ function transcriptSessionId(homeDir: string, sub: string): string | undefined {
 }
 
 test('install-hooks prints SessionStart and first-message entries without writing harness files', () => {
-  const out = execFileSync(process.execPath, ['--experimental-strip-types', REMREFLECT, 'install-hooks', '--print'], { encoding: 'utf8' });
+  // These assertions expect the bare `sno` command, which install-hooks prints only when SNO_EXECUTABLE
+  // is unset; an agent session started by `sno` sets it. The quoted-path case has its own test below.
+  const env = { ...process.env };
+  delete env.SNO_EXECUTABLE;
+  const out = execFileSync(process.execPath, ['--experimental-strip-types', REMREFLECT, 'install-hooks', '--print'], { encoding: 'utf8', env });
   assert.match(out, /~\/\.claude\/settings\.json/);
   assert.match(out, /~\/\.codex\/hooks\.json/);
   assert.match(out, /"command": "sno rem-reflect recall --agent claude-code"/, 'the Claude entry runs recall with the agent kind');
