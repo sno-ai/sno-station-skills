@@ -86,8 +86,7 @@ function transcriptSessionId(homeDir: string, sub: string): string | undefined {
 }
 
 test('install-hooks prints SessionStart and first-message entries without writing harness files', () => {
-  // These assertions expect the bare `sno` command, which install-hooks prints only when SNO_EXECUTABLE
-  // is unset; an agent session started by `sno` sets it. The quoted-path case has its own test below.
+  // Exercise the bare `sno` fallback even when the caller sets SNO_EXECUTABLE.
   const env = { ...process.env };
   delete env.SNO_EXECUTABLE;
   const out = execFileSync(process.execPath, ['--experimental-strip-types', REMREFLECT, 'install-hooks', '--print'], { encoding: 'utf8', env });
