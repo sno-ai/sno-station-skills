@@ -36,6 +36,10 @@ set -Eeuo pipefail
 repo='' config_dir="${CLAUDE_CONFIG_DIR:-$HOME}" mode=set
 while (($# > 0)); do
     case "$1" in
+        --repo|--config-dir)
+            (($# >= 2)) || { printf 'exec-trust: %s needs a value\n' "$1" >&2; exit 64; } ;;
+    esac
+    case "$1" in
         --repo)       repo="${2:-}"; shift 2 ;;
         --config-dir) config_dir="${2:-}"; shift 2 ;;
         --check)      mode=check; shift ;;

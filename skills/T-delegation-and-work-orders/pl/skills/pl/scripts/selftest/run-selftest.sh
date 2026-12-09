@@ -201,4 +201,28 @@ for flag in --repo --lane --field; do
     fi
 done
 
+# A value option given last exits with the script's usage code and one message on
+# stderr, not a bash error or a silent exit 1 (#119, #120, #121).
+check_missing_value() {
+    local script="$1" code="$2" prefix="$3"; shift 3
+    local status=0
+    HOME="$test_dir/home" bash "$selftest_dir/../$script" "$@" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne "$code" || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "$prefix: ${*: -1} needs a value"; then
+        printf '%s %s: expected exit %s, empty stdout and only the missing-value error on stderr, got exit %s\n' "$script" "$*" "$code" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+}
+for flag in --journey --grace-mins --stall-mins --max-hours --gpus --tick-secs; do
+    check_missing_value gpu-watch.sh 2 gpu-watch "$flag"
+done
+for flag in --callsign --pid --checkout --runtime --session-file --stale-seconds; do
+    check_missing_value exec-state.sh 64 exec-state "$flag"
+done
+for flag in --repo --config-dir; do
+    check_missing_value exec-trust.sh 64 exec-trust "$flag"
+    check_missing_value exec-trust.sh 64 exec-trust --check "$flag"
+done
+
 printf 'pl rule contract passed\n'

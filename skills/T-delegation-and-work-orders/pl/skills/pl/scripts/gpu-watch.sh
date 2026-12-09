@@ -24,6 +24,10 @@ esac
 JOURNEY="-"; GRACE_MINS=45; STALL_MINS=20; MAX_HOURS=8; GPUS="all"; TICK=240
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --journey|--grace-mins|--stall-mins|--max-hours|--gpus|--tick-secs)
+      [[ $# -ge 2 ]] || die "$1 needs a value" ;;
+  esac
+  case "$1" in
     --journey) JOURNEY="${2:?}"; shift 2 ;;
     --grace-mins) GRACE_MINS="${2:?}"; shift 2 ;;
     --stall-mins) STALL_MINS="${2:?}"; shift 2 ;;

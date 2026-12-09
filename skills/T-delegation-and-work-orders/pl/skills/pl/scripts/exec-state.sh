@@ -134,6 +134,10 @@ callsign='' runtime='' session_file='' stale_seconds="$STALE_SECONDS_DEFAULT" as
 pid_arg='' checkout_arg=''
 while (($# > 0)); do
     case "$1" in
+        --callsign|--pid|--checkout|--runtime|--session-file|--stale-seconds)
+            (($# >= 2)) || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; } ;;
+    esac
+    case "$1" in
         --callsign)       callsign="${2:-}"; shift 2 ;;
         --pid)            pid_arg="${2:-}"; shift 2 ;;
         --checkout)       checkout_arg="${2:-}"; shift 2 ;;
