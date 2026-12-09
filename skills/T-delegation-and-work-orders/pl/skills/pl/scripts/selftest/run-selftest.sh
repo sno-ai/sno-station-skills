@@ -162,4 +162,18 @@ if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
     exit 1
 fi
 
+# fence-check: a value option with no value is a usage error, not a crash.
+for option in --repo --commit --fence; do
+  status=0
+  "$BASH" "$selftest_dir/../fence-check.sh" "$option" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+  if [[ "$status" -ne 2 ]] || [[ -s "$test_dir/stdout" ]] || \
+    ! grep -q '^fence-check: ' "$test_dir/stderr" || \
+    grep -q 'unbound variable' "$test_dir/stderr"; then
+    printf 'fence-check.sh %s with no value: expected exit 2, empty stdout and a fence-check: message on stderr, got exit %s\n' "$option" "$status" >&2
+    cat -- "$test_dir/stderr" >&2
+    exit 1
+  fi
+done
+
 printf 'pl rule contract passed\n'
