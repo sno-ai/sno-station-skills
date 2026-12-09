@@ -21,9 +21,15 @@ shopt -s extglob globstar nullglob
 repo="" commit="" fence="" worktree=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --repo)     repo="$2"; shift 2 ;;
-    --commit)   commit="$2"; shift 2 ;;
-    --fence)    fence="$2"; shift 2 ;;
+    --repo)
+      [ $# -ge 2 ] || { printf 'fence-check: --repo needs a value\n' >&2; exit 2; }
+      repo="$2"; shift 2 ;;
+    --commit)
+      [ $# -ge 2 ] || { printf 'fence-check: --commit needs a value\n' >&2; exit 2; }
+      commit="$2"; shift 2 ;;
+    --fence)
+      [ $# -ge 2 ] || { printf 'fence-check: --fence needs a value\n' >&2; exit 2; }
+      fence="$2"; shift 2 ;;
     --worktree) worktree=1; shift ;;
     *) echo "fence-check: unknown arg $1" >&2; exit 2 ;;
   esac

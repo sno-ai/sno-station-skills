@@ -152,6 +152,17 @@ for flag in -h --help; do
     fi
 done
 
+for flag in --repo --commit --fence; do
+    status=0
+    bash "$selftest_dir/../fence-check.sh" "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "fence-check: $flag needs a value"; then
+        printf 'fence-check.sh %s: expected exit 2, empty stdout and only the missing-value line on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 status=0
 PATH="$test_dir/bin" "$BASH" "$selftest_dir/../docker-env-doctor.sh" \
     >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
