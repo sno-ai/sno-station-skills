@@ -85,14 +85,26 @@ since_given=0
 from_given=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --log)               log="${2:-}"; shift 2 ;;
-    --ring)              ring_to+=( "${2:-}" ); shift 2 ;;
-    --from)              from_addr="${2:-}"; from_given=1; shift 2 ;;
-    --journey)           journey="${2:-}"; shift 2 ;;
-    --startup-deadline)  deadline="${2:-}"; shift 2 ;;
+    --log)
+      [[ $# -ge 2 ]] || { printf 'log-watch: %s needs a value\n' "$1" >&2; usage >&2; exit 64; }
+      log="${2:-}"; shift 2 ;;
+    --ring)
+      [[ $# -ge 2 ]] || { printf 'log-watch: %s needs a value\n' "$1" >&2; usage >&2; exit 64; }
+      ring_to+=( "${2:-}" ); shift 2 ;;
+    --from)
+      [[ $# -ge 2 ]] || { printf 'log-watch: %s needs a value\n' "$1" >&2; usage >&2; exit 64; }
+      from_addr="${2:-}"; from_given=1; shift 2 ;;
+    --journey)
+      [[ $# -ge 2 ]] || { printf 'log-watch: %s needs a value\n' "$1" >&2; usage >&2; exit 64; }
+      journey="${2:-}"; shift 2 ;;
+    --startup-deadline)
+      [[ $# -ge 2 ]] || { printf 'log-watch: %s needs a value\n' "$1" >&2; usage >&2; exit 64; }
+      deadline="${2:-}"; shift 2 ;;
     --print)             print_only=1; shift ;;
     --from-start)        start=(-n +1); shift ;;  # the default; accepted and ignored
-    --since-bytes)       since_bytes="${2:-}"; since_given=1; shift 2 ;;
+    --since-bytes)
+      [[ $# -ge 2 ]] || { printf 'log-watch: %s needs a value\n' "$1" >&2; usage >&2; exit 64; }
+      since_bytes="${2:-}"; since_given=1; shift 2 ;;
     --filter)            printf '%s|%s\n' "$ACTIVITY" "$ENDED"; exit 0 ;;
     -h|--help)           usage; exit 0 ;;
     *) printf 'log-watch: unknown argument: %s\n' "$1" >&2; usage >&2; exit 64 ;;
