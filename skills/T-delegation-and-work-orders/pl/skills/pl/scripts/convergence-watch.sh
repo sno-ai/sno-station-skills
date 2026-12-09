@@ -43,6 +43,10 @@ cmd="${1:-}"; shift || true
 journey="" remaining="" note="" class="" cycle=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --journey|--remaining|--note|--class|--cycle)
+      [ $# -ge 2 ] || { echo "convergence-watch: $1 needs a value" >&2; exit 64; } ;;
+  esac
+  case "$1" in
     --journey)   journey="$2"; shift 2 ;;
     --remaining) remaining="$2"; shift 2 ;;
     --note)      note="$2"; shift 2 ;;

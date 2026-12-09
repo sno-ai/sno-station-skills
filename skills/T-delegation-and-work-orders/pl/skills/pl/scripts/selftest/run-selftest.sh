@@ -201,4 +201,16 @@ for flag in --repo --lane --field; do
     fi
 done
 
+# A value option given last exits 64 with a message, not a bash "unbound variable" error (#122).
+for flag in --journey --remaining --note --class --cycle; do
+    status=0
+    HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" verdict "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "convergence-watch: $flag needs a value"; then
+        printf 'convergence-watch.sh %s: expected exit 64, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 printf 'pl rule contract passed\n'
