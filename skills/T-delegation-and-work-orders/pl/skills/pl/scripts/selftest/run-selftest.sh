@@ -101,15 +101,16 @@ fi
 
 log_watch="$selftest_dir/../log-watch.sh"
 bash "$log_watch" --help >"$test_dir/log-watch-help"
-for option in --log --ring --from --journey --startup-deadline --since-bytes; do
-    status=0
-    bash "$log_watch" "$option" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+for flag in --log --ring --from --journey --startup-deadline --since-bytes; do
     {
-        printf 'log-watch: %s requires a value\n' "$option"
+        printf 'log-watch: %s needs a value\n' "$flag"
         cat -- "$test_dir/log-watch-help"
     } >"$test_dir/expected-stderr"
-    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] || ! cmp -s "$test_dir/expected-stderr" "$test_dir/stderr"; then
-        printf 'log-watch.sh %s: expected exit 64, empty stdout, and an error followed by usage on stderr, got exit %s\n' "$option" "$status" >&2
+    status=0
+    bash "$log_watch" "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s "$test_dir/expected-stderr" "$test_dir/stderr"; then
+        printf 'log-watch.sh %s: expected exit 64, empty stdout and the missing-value error with usage on stderr, got exit %s\n' "$flag" "$status" >&2
         cat -- "$test_dir/stderr" >&2
         exit 1
     fi
