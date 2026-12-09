@@ -162,4 +162,15 @@ if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
     exit 1
 fi
 
+for flag in --repo --lane --field; do
+    status=0
+    bash "$selftest_dir/../lane-resolve.sh" "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "lane-resolve: $flag needs a value"; then
+        printf 'lane-resolve.sh %s: expected exit 64, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 printf 'pl rule contract passed\n'

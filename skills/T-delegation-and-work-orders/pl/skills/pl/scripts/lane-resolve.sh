@@ -12,7 +12,7 @@
 #   --lane    required only when the repository carries more than one; defaults to $PL_LANE
 #   --field   lane | addr | cos_token | cos_addr | state | all   (default: all)
 # prints  lane<TAB>pl_addr<TAB>owning_cos<TAB>cos_addr<TAB>state
-# exit 0 = resolved · 64 = no row, ambiguous lane, or a malformed address · 65 = no registry
+# exit 0 = resolved · 64 = bad usage, no row, ambiguous lane, or a malformed address · 65 = no registry
 #
 # For a lane that no COS has claimed, cos_addr is $SNO_OWNER_ADDR: the Reach address of the
 # owner's own seat (the person or agent who supervises unclaimed lanes). Export it before
@@ -34,9 +34,12 @@ lane="${PL_LANE:-}"
 field="all"
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --repo)  repo="${2:-}"; shift 2 ;;
-    --lane)  lane="${2:-}"; shift 2 ;;
-    --field) field="${2:-}"; shift 2 ;;
+    --repo)  [[ $# -ge 2 ]] || { printf 'lane-resolve: --repo needs a value\n' >&2; exit 64; }
+             repo="${2:-}"; shift 2 ;;
+    --lane)  [[ $# -ge 2 ]] || { printf 'lane-resolve: --lane needs a value\n' >&2; exit 64; }
+             lane="${2:-}"; shift 2 ;;
+    --field) [[ $# -ge 2 ]] || { printf 'lane-resolve: --field needs a value\n' >&2; exit 64; }
+             field="${2:-}"; shift 2 ;;
     -h|--help)
       sed -n '/^# usage:/,/^# Needs the cos skill/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'lane-resolve: unknown argument: %s\n' "$1" >&2; exit 64 ;;
