@@ -99,6 +99,22 @@ if [[ "$status" -ne 64 || $(<"$test_dir/stderr") != 'attempt-gate: unknown subco
     exit 1
 fi
 
+log_watch="$selftest_dir/../log-watch.sh"
+bash "$log_watch" --help >"$test_dir/log-watch-help"
+for option in --log --ring --from --journey --startup-deadline --since-bytes; do
+    status=0
+    bash "$log_watch" "$option" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    {
+        printf 'log-watch: %s requires a value\n' "$option"
+        cat -- "$test_dir/log-watch-help"
+    } >"$test_dir/expected-stderr"
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] || ! cmp -s "$test_dir/expected-stderr" "$test_dir/stderr"; then
+        printf 'log-watch.sh %s: expected exit 64, empty stdout, and an error followed by usage on stderr, got exit %s\n' "$option" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 mkdir -- "$test_dir/bin"
 ln -s -- "$(command -v sed)" "$test_dir/bin/sed"
 cat >"$test_dir/docker-help" <<'HELP'

@@ -85,6 +85,15 @@ since_given=0
 from_given=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --log|--ring|--from|--journey|--startup-deadline|--since-bytes)
+      if [[ $# -lt 2 ]]; then
+        printf 'log-watch: %s requires a value\n' "$1" >&2
+        usage >&2
+        exit 64
+      fi
+      ;;
+  esac
+  case "$1" in
     --log)               log="${2:-}"; shift 2 ;;
     --ring)              ring_to+=( "${2:-}" ); shift 2 ;;
     --from)              from_addr="${2:-}"; from_given=1; shift 2 ;;
