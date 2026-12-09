@@ -32,15 +32,14 @@ COS_CLAIM="${PL_COS_CLAIM:-$cos_dir/scripts/cos-claim.sh}"
 repo=""
 lane="${PL_LANE:-}"
 field="all"
-# A value option given last would make `shift 2` fail, and set -e would end the script silently.
-need_value() {
-  [[ "$2" -ge 2 ]] || { printf 'lane-resolve: %s needs a value\n' "$1" >&2; exit 64; }
-}
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --repo)  need_value "$1" "$#"; repo="$2"; shift 2 ;;
-    --lane)  need_value "$1" "$#"; lane="$2"; shift 2 ;;
-    --field) need_value "$1" "$#"; field="$2"; shift 2 ;;
+    --repo)  [[ $# -ge 2 ]] || { printf 'lane-resolve: --repo needs a value\n' >&2; exit 64; }
+             repo="${2:-}"; shift 2 ;;
+    --lane)  [[ $# -ge 2 ]] || { printf 'lane-resolve: --lane needs a value\n' >&2; exit 64; }
+             lane="${2:-}"; shift 2 ;;
+    --field) [[ $# -ge 2 ]] || { printf 'lane-resolve: --field needs a value\n' >&2; exit 64; }
+             field="${2:-}"; shift 2 ;;
     -h|--help)
       sed -n '/^# usage:/,/^# Needs the cos skill/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'lane-resolve: unknown argument: %s\n' "$1" >&2; exit 64 ;;
