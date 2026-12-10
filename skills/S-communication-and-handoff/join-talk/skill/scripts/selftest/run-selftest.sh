@@ -31,7 +31,7 @@ if [[ "$*" == 'reach terminal-info' && -n "${JOIN_SELFTEST_CODEX_HANDLE:-}" ]]; 
 elif [[ "$*" == 'reach terminal-info' && -n "${SNO_REACH_TERMINAL_SOCKET:-}" ]]; then
   jq -nc --arg handle "relay:$SNO_REACH_TERMINAL_SOCKET" '{handle:$handle,identity:$handle}'
 elif [[ "$*" == 'reach --version' ]]; then
-  printf '%s\n' "${JOIN_SELFTEST_REACH_VERSION:-2.6.0}"
+  printf '%s\n' "${JOIN_SELFTEST_REACH_VERSION:-2.6}"
 elif [[ "$*" == 'reach register '* && -n "${OPENCODE_SESSION_ID:-}" ]]; then
   printf 'opencode session %s\n' "$OPENCODE_SESSION_ID" >>"$JOIN_SELFTEST_LOG"
 fi

@@ -103,7 +103,7 @@ elif [[ -z "${TMUX:-}" && -n "${ORCA_TAB_ID:-}" ]]; then
   [[ -n "$reach_handle" ]] || die 3 'under Orca but ORCA_TERMINAL_HANDLE is empty: Reach cannot address this terminal'
   if [[ -n "$opencode_session" ]]; then
     version="$(sno reach --version)" || die 3 'could not read the Reach version for OpenCode in Orca'
-    if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\. ]] ||
+    if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)(\.|$) ]] ||
       ! (( BASH_REMATCH[1] > 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] >= 6) )); then
       die 3 'OpenCode in Orca needs Reach 2.6 or later with Orca support; update Reach or join from tmux'
     fi
