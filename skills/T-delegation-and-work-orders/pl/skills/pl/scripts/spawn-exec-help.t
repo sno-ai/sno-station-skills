@@ -4,6 +4,8 @@ set -Eeuo pipefail
 launcher="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/spawn-exec.sh"
 root="$(mktemp -d)"
 trap 'rm -r -- "$root"' EXIT
+export HOME="$root/home"
+mkdir -p "$HOME"
 
 set +e
 bash "$launcher" --help >"$root/help" 2>"$root/err"
@@ -51,6 +53,16 @@ check '--resume is refused for hermes' resume_refused hermes
 check '--resume is refused for openclaw' resume_refused openclaw
 check '--resume is refused for cursor' resume_refused cursor
 check '--resume is refused for gemini' resume_refused gemini
+check '--resume is refused for grok' resume_refused grok
+check '--resume is refused for opencode' resume_refused opencode
+
+runtime_dependency_named() {
+    local runtime="$1" rc=0
+    PATH=/usr/bin:/bin bash "$launcher" --journey j-1 --repo "$root" --budget-h 1 --dispatch "$root/dispatch.md"         --addr executor.j-1@host1 --runtime "$runtime" >"$root/runtime.out" 2>"$root/runtime.err" || rc=$?
+    [[ "$rc" -eq 6 ]] && grep -Eq "missing dependency: (.* )?$runtime( |$)" "$root/runtime.err"
+}
+check 'a grok runtime without grok names the missing dependency' runtime_dependency_named grok
+check 'an opencode runtime without opencode names the missing dependency' runtime_dependency_named opencode
 
 # The Cursor runtime is the cursor-agent CLI; the IDE's own `cursor` launcher on PATH does not satisfy it.
 mkdir -p "$root/ide-bin"; printf '#!/usr/bin/env bash\nexit 0\n' >"$root/ide-bin/cursor"; chmod +x "$root/ide-bin/cursor"
