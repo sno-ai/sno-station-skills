@@ -418,33 +418,43 @@ check "without agy, Gemini CLI reviews from a throwaway home with the login (inc
 
 # ---- Grok and OpenCode commands are replaced only at the CLI boundary -------
 case_grok_reviewer() {
-    local home="$ROOT/grok-home"
+    local home="$ROOT/grok-home-$1" report="$ROOT/grok-review-$1.md"
     mkdir -p "$home/.grok" "$home/.claude"
     printf '{}\n' > "$home/.grok/auth.json"
-    printf 'auto_update = false\n' > "$home/.grok/config.toml"
+    if [[ "$1" == with-config ]]; then
+        printf 'auto_update = false\n' > "$home/.grok/config.toml"
+    fi
     touch "$home/.claude/settings.json"
     cat > "$ROOT/bin/grok" <<'STUB'
 #!/usr/bin/env bash
-[[ "$HOME" != "$TEST_HOME" && -f "$HOME/.grok/auth.json" && -f "$HOME/.grok/config.toml" && ! -e "$HOME/.claude" ]] || exit 11
-[[ "$1" == --prompt-file && "$3 $4 $5 $6 $7 $8 $9" == '--output-format json --permission-mode plan --no-memory --model grok-4.7' ]] || exit 12
+[[ "$HOME" != "$TEST_HOME" && -f "$HOME/.grok/auth.json" && ! -e "$HOME/.claude" ]] || exit 11
+if [[ "$CONFIG_CASE" == with-config ]]; then
+    [[ "$(cat "$HOME/.grok/config.toml")" == 'auto_update = false' ]] || exit 11
+else
+    [[ ! -e "$HOME/.grok/config.toml" ]] || exit 11
+fi
+[[ "$1" == --prompt-file && "$3 $4 $5 $6 $7 $8 $9" == '--output-format json --permission-mode plan --no-memory --model grok-fixture' ]] || exit 12
 grep -q '^\[sno-oneshot\]' "$2" || exit 13
-printf '%s\n' '{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-grok","sessionId":"grok-1","modelUsage":{"grok-4.7":{}}}'
+printf '%s\n' '{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-grok","sessionId":"grok-1","modelUsage":{"grok-fixture":{}}}'
 STUB
     chmod +x "$ROOT/bin/grok"
-    HOME="$home" TEST_HOME="$home" REVIEW_REVIEWER=grok REVIEW_OUTPUT_FILE="$ROOT/grok-review.md" \
-        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"grok","provider":"xai","model":"grok-4.7","vendor":"xai"}]}' \
-        run_review "$TARGET" && grep -q 'review-from-grok' "$ROOT/grok-review.md"
+    HOME="$home" GROK_HOME="$home/.grok" TEST_HOME="$home" CONFIG_CASE="$1" \
+        REVIEW_REVIEWER=grok REVIEW_OUTPUT_FILE="$report" \
+        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"grok","provider":"xai","model":"grok-fixture","vendor":"xai"}]}' \
+        run_review "$TARGET" && grep -q 'review-from-grok' "$report"
 }
-check 'Grok reviews from an isolated home with its tied model' case_grok_reviewer
+check 'Grok reviews from an isolated home with its tied model' case_grok_reviewer with-config
+check 'Grok reviews when its config file is absent' case_grok_reviewer without-config
 
 case_opencode_reviewer() {
-    local home="$ROOT/opencode-home-$1" rc=0
-    mkdir -p "$home/.local/share/opencode"
-    sqlite3 "$home/.local/share/opencode/opencode.db" 'CREATE TABLE credential (value TEXT); INSERT INTO credential VALUES ("fixture-login");'
+    local home="$ROOT/opencode-home-$1" data="$ROOT/opencode-data-$1" rc=0
+    mkdir -p "$home" "$data/opencode"
+    sqlite3 "$data/opencode/opencode.db" 'CREATE TABLE credential (value TEXT); INSERT INTO credential VALUES ("fixture-login");'
     cat > "$ROOT/bin/opencode" <<'STUB'
 #!/usr/bin/env bash
-[[ "$HOME" != "$TEST_HOME" && "$XDG_DATA_HOME" != "$TEST_HOME/.local/share" && -z "${OPENCODE_SESSION_ID:-}" ]] || exit 11
+[[ "$XDG_DATA_HOME" == "$TEST_DATA" && -z "${OPENCODE_SESSION_ID:-}" ]] || exit 11
 if [[ "$*" == 'run --standalone --format json -m openai/judge-1 --agent sno-review' ]]; then
+    [[ -z "$(find . -mindepth 1 -print -quit)" ]] || exit 16
     [[ "$(sqlite3 "$XDG_DATA_HOME/opencode/opencode.db" 'SELECT value FROM credential;')" == fixture-login ]] || exit 12
     jq -e '.agents["sno-review"].permissions[0] == {action:"*",resource:"*",effect:"deny"}' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
     grep -q '^\[sno-oneshot\]' || exit 14
@@ -456,7 +466,7 @@ else
 fi
 STUB
     chmod +x "$ROOT/bin/opencode"
-    HOME="$home" TEST_HOME="$home" OPENCODE_SESSION_ID=ses_caller ANSWER_PROVIDER="$1" \
+    HOME="$home" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_SESSION_ID=ses_caller ANSWER_PROVIDER="$1" \
         REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$ROOT/opencode-$1.md" \
         STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"openai","model":"judge-1","vendor":"openai"}]}' \
         run_review "$TARGET" || rc=$?
