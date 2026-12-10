@@ -144,6 +144,10 @@ cmd_claim() {
   local journey="" repo="" kind="executor" session="" label=""
   while [ $# -gt 0 ]; do
     case "$1" in
+      --journey|--repo|--kind|--session|--label)
+        [ $# -ge 2 ] || { echo "callsign: $1 needs a value" >&2; exit 2; } ;;
+    esac
+    case "$1" in
       --journey) journey="$2"; shift 2 ;;
       --repo)    repo="$2";    shift 2 ;;
       --kind)    kind="$2";    shift 2 ;;
