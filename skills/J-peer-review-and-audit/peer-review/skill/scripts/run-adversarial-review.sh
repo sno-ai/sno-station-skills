@@ -942,8 +942,20 @@ run_reviewer_once() {
         reviewer_tmp=$(mktemp -d) || return 1
         local source_grok="${GROK_HOME:-$HOME/.grok}"
         local home="$reviewer_tmp/home" source_data="${XDG_DATA_HOME:-$HOME/.local/share}"
-        local source_config="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
         mkdir -p -- "$reviewer_tmp/cwd" "$home" || return 1
+        local config='{}'
+        if [[ "$REVIEWER" == opencode ]]; then
+            local source_config="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.jsonc"
+            [[ -f "$source_config" ]] || source_config=${source_config%c}
+            if [[ -f "$source_config" ]] && ! config=$(jq -eRsc '
+                gsub("(?<string>\"(?:[^\"\\\\]|\\\\.)*\")|//[^\\r\\n]*|/\\*[\\s\\S]*?\\*/"; .string // "")
+                | gsub("(?<string>\"(?:[^\"\\\\]|\\\\.)*\")|,(?=\\s*[}\\]])"; .string // "")
+                | fromjson | {provider, model} | with_entries(select(.value != null))
+            ' "$source_config" 2>/dev/null); then
+                log "[run-adversarial-review] could not read ${source_config##*/}; continuing without copied settings"
+                config='{}'
+            fi
+        fi
         (
             cd -- "$reviewer_tmp/cwd" || exit 1
             unset CLAUDECODE CODEX_THREAD_ID CURSOR_AGENT CURSOR_CONVERSATION_ID SNO_REACH_ADDR \
@@ -964,10 +976,6 @@ run_reviewer_once() {
                 exec grok "${grok_args[@]}"
             fi
             export XDG_DATA_HOME="$source_data"
-            local config='{}'
-            if [[ -f "$source_config" ]]; then
-                config=$(jq -c '{provider, model} | with_entries(select(.value != null))' "$source_config") || exit 1
-            fi
             OPENCODE_CONFIG_CONTENT=$(jq -c '. + {agents: {"sno-review": {mode: "primary",
                 permissions: [{action: "*", resource: "*", effect: "deny"}]}}}' <<< "$config") || exit 1
             export OPENCODE_CONFIG_CONTENT

@@ -457,7 +457,24 @@ case_opencode_reviewer() {
     local home="$ROOT/opencode-home-$1" data="$ROOT/opencode-data-$1" rc=0
     local report="$ROOT/opencode-$1.md" args="$ROOT/opencode-$1.args" err="$ROOT/opencode-$1.err"
     mkdir -p "$home/config/opencode" "$data/opencode"
-    printf '%s\n' '{"provider":{"acme":{"name":"Fixture provider"}},"model":"acme/default","plugin":["fixture-plugin"]}' > "$home/config/opencode/opencode.json"
+    case "$1" in
+        without-config) ;;
+        malformed) printf '{\n' > "$home/config/opencode/opencode.json" ;;
+        comments|jsonc)
+            local config="$home/config/opencode/opencode.json"
+            [[ "$1" != jsonc ]] || config+=c
+            cat > "$config" <<'JSONC'
+{
+  // Keep comment markers and commas inside strings.
+  "provider": {"acme": {"name": "Fixture // /* provider, } */",},},
+  /* A block comment */
+  "model": "acme/default",
+  "plugin": ["fixture-plugin",],
+}
+JSONC
+            ;;
+        *) printf '%s\n' '{"provider":{"acme":{"name":"Fixture provider"}},"model":"acme/default","plugin":["fixture-plugin"]}' > "$home/config/opencode/opencode.json" ;;
+    esac
     sqlite3 "$data/opencode/opencode.db" 'CREATE TABLE credential (value TEXT); INSERT INTO credential VALUES ("fixture-login");'
     cat > "$ROOT/bin/opencode" <<'STUB'
 #!/usr/bin/env bash
@@ -468,7 +485,17 @@ if [[ "$1" == run ]]; then
     [[ -z "$(find . -mindepth 1 -print -quit)" ]] || exit 16
     [[ "$(sqlite3 "$XDG_DATA_HOME/opencode/opencode.db" 'SELECT value FROM credential;')" == fixture-login ]] || exit 12
     jq -e '.agents["sno-review"].permissions[0] == {action:"*",resource:"*",effect:"deny"}
-        and .provider.acme.name == "Fixture provider" and .model == "acme/default" and (has("plugin") | not)' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
+        and (has("plugin") | not)' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
+    case "$CONFIG_CASE" in
+        without-config|malformed)
+            jq -e 'keys == ["agents"]' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13 ;;
+        comments|jsonc)
+            jq -e '.provider.acme.name == "Fixture // /* provider, } */" and .model == "acme/default"' \
+                <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13 ;;
+        *)
+            jq -e '.provider.acme.name == "Fixture provider" and .model == "acme/default"' \
+                <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13 ;;
+    esac
     grep -q '^\[sno-oneshot\]' || exit 14
     printf '%s\n' '{"type":"text","sessionID":"ses_review","part":{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-opencode"}}'
 elif [[ "$*" == 'api --standalone GET /api/session/ses_review/message' ]]; then
@@ -480,7 +507,7 @@ STUB
     chmod +x "$ROOT/bin/opencode"
     HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_CONFIG_DIR="$home/.config/opencode" \
         OPENCODE_SESSION_ID=ses_caller OPENCODE_ARGS="$args" ANSWER_PROVIDER="${4:-acme}" \
-        REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$report" REVIEW_ERR="$err" \
+        REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$report" REVIEW_ERR="$err" CONFIG_CASE="$1" \
         STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"acme","model":'"$2"',"vendor":"local:acme"}]}' \
         run_review "$TARGET" || rc=$?
     if [[ -z "$3" ]]; then
@@ -494,6 +521,11 @@ STUB
     if [[ "$1" == same-vendor ]]; then
         [[ "$rc" == 2 && ! -s "$report" ]] && has 'same-vendor-answer'
     else
+        if [[ "$1" == malformed ]]; then
+            [[ "$(grep -Fxc '[run-adversarial-review] could not read opencode.json; continuing without copied settings' "$err")" == 1 ]] || return 1
+        elif [[ "$1" == without-config ]]; then
+            ! grep -Fq 'continuing without copied settings' "$err" || return 1
+        fi
         [[ "$rc" == 0 ]] && grep -Fq 'review-from-opencode' "$report" && has '"outcome":"success"'
     fi
 }
@@ -501,6 +533,10 @@ check 'OpenCode reviews with a private standalone run and reads the answering pr
 check 'OpenCode prefixes the provider when the model contains a slash' case_opencode_reviewer slash '"vendor/judge-1"' acme/vendor/judge-1
 check 'OpenCode skips a null model without starting a review' case_opencode_reviewer missing null ''
 check 'OpenCode answer from the author vendor is rejected' case_opencode_reviewer same-vendor '"judge-1"' acme/judge-1 anthropic
+check 'OpenCode reads comments and trailing commas in opencode.json' case_opencode_reviewer comments '"judge-1"' acme/judge-1
+check 'OpenCode reads comments and trailing commas in opencode.jsonc' case_opencode_reviewer jsonc '"judge-1"' acme/judge-1
+check 'OpenCode warns and reviews with malformed settings' case_opencode_reviewer malformed '"judge-1"' acme/judge-1
+check 'OpenCode reviews when its config file is absent' case_opencode_reviewer without-config '"judge-1"' acme/judge-1
 
 case_new_callers() {
     local caller="$1" capture="$ROOT/$1-pick" report="$ROOT/$1-caller.md"
