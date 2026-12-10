@@ -50,7 +50,7 @@ test('--help shows command flags and exits 0', () => {
   }
   const lines = help.stdout.split('\n');
   assert.equal(lines.find(line => line.startsWith('  lesson ')),
-    '  lesson <lesson-id> [--session <id>] --agent claude-code|codex|hermes|openclaw|cursor|gemini --cwd <dir>');
+    '  lesson <lesson-id> [--session <id>] --agent claude-code|codex|hermes|openclaw|cursor|gemini|grok|opencode --cwd <dir>');
   assert.equal(lines.find(line => line.startsWith('  recall --agent cursor')),
     '  recall --agent cursor|gemini [--first-message]');
 });
