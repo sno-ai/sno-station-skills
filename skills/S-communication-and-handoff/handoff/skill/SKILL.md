@@ -67,7 +67,7 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    when unspecified; choose a fresh address B and display name. Run `sno reach init --as <B> --name <display>`
    and verify success **before** `sno reach spawn <agent> --as <B> --cwd <checkout> --window`.
    Pass the pick's `--model M` and raw `--provider P`; map `claude-code` to `claude`,
-   `cursor` to `cursor-agent`, and keep `codex`, `gemini`, `hermes`, `openclaw` as launch kinds.
+   `cursor` to `cursor-agent`, and keep `codex`, `gemini`, `grok`, `opencode`, `hermes` and `openclaw` as launch kinds. Reach 2.6 or later launches Grok and OpenCode.
    Always pass `--window`: an ACP seat (the non-terminal Agent Client Protocol seat that `spawn` creates without `--window`) shows its work only while a caller holds its prompt,
    so a receiver must sit on tmux to remain visible after the caller leaves. Never hand a task to an ACP seat. A Cursor receiver runs
    `cursor-agent` on a tmux window; a Cursor IDE chat is never spawned, and receives a hand-off
@@ -90,7 +90,7 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    must answer on the chosen vendor: use rotate-agent's `rotate-agent-answer-provider`
    with `--agent <agent> --seat <B> --receipt <call-deliveryReceipt>`. Unknown or wrong provider
    fails that candidate; log the seat/model/error and try the next pick candidate with B paused.
-   Claude Code/Codex/Gemini vendors are fixed; Cursor uses its integrated concrete model/vendor read.
+   Claude Code/Codex/Gemini/Grok vendors are fixed. OpenCode uses the provider recorded on the answering session message. Cursor uses its integrated concrete model/vendor read.
    A then repeats and compares its Git/untracked-file observations. Any difference or incomplete brief fails the transfer; A retains ownership.
 4. **Prepare a new card only for card-backed work.** Use the fresh Message-ID reserved for B under
    the same X-Work, with From A, To B, and **Reply-To R**. Link A's original card and the
@@ -127,7 +127,7 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    `--expect HANDOFF_PAUSED`, rewrites the brief with the checkout as B left it, and repeats
    steps 3 and 6 against the new digest.
    On that early change, run `timeout 60 sno observe append handoff.pause --agent=<sender harness> --project=<checkout> --reason=early_write`
-   once, using `claude-code`, `codex`, `hermes`, `openclaw`, `cursor` or `gemini` and the absolute checkout path; suppress the command's output,
+   once, using `claude-code`, `codex`, `hermes`, `openclaw`, `cursor`, `gemini`, `grok` or `opencode` and the absolute checkout path; suppress the command's output,
    write `sno: not found; handoff.pause event not recorded` to stderr if `sno` is absent,
    or `sno observe append handoff.pause failed (exit N); event not recorded` on nonzero exit,
    and continue recovery without retrying.
