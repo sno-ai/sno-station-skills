@@ -14,6 +14,10 @@ events=''
 cleanup_now=0
 while (($#)); do
     case "$1" in
+        --spawn-id|--term-after|--kill-after|--events)
+            (($# >= 2)) || { printf 'executor-wall: %s needs a value\n' "$1" >&2; exit 2; } ;;
+    esac
+    case "$1" in
         --spawn-id) spawn_id="${2:-}"; shift 2 ;;
         --term-after) term_after="${2:-}"; shift 2 ;;
         --kill-after) kill_after="${2:-}"; shift 2 ;;
