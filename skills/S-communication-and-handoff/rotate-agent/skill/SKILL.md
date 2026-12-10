@@ -165,9 +165,11 @@ must be attributed using `rotate-agent-answer-provider --agent <agent> --seat <B
 --receipt <REACH-RECEIPT-id>` with the call's `deliveryReceipt`. No provider or a
 wrong provider fails that candidate before A releases. Claude Code, Codex, Gemini
 and Grok have fixed vendors. Cursor uses the integrated seat's concrete model/vendor reading.
-For OpenCode, get B's session ID from `.opencode_session` in `<state>/<B>/reachable.json` and run
-`opencode api --standalone GET /api/session/<id>/message`. Use the call's `deliveryReceipt` to locate
-the delivery and read `.model.providerID` and the model ID from the assistant message that answers it.
+For OpenCode, get B's session ID from `.opencode_session` in `<state>/<B>/reachable.json`, where
+`<state>` is Reach's state root `${SNO_REACH_ROOT:-~/.local/state/sno-reach}`.
+`opencode api --standalone GET /api/session/<id>/message` lists messages newest first. Find the user
+message carrying the call's `deliveryReceipt` and read `.model.providerID` and the model ID from
+the assistant entry listed immediately before it.
 Use the answering model's vendor, resolving reseller providers by the model name.
 An uncertain release is not permission to start competing receivers: inspect the
 seat before proceeding. A known start or acknowledgement failure tries the next.

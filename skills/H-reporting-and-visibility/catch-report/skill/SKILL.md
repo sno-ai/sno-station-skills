@@ -42,7 +42,7 @@ line (`cursor-agent` for Cursor, `agy` or `gemini` for Gemini), logged in.
    `$GROK_HOME/agent-host/projects` (default `~/.grok` for `GROK_HOME`), with the same time and tool-output
    limits as Cursor. `--agent opencode` reads the OpenCode SQLite conversation database under
    `$XDG_DATA_HOME/opencode` (default `~/.local/share` for `XDG_DATA_HOME`) and needs sqlite3 with JSON support.
-   Both skip marked one-shot conversations and use their own CLI to judge from an empty folder with an
+   Both skip marked one-shot conversations and use their own CLI to judge from an empty folder with a
    temporary home. OpenCode also uses the user's data directory, so each judging run saves a marked
    `[sno-oneshot]` session in the user's OpenCode history.
 2. Hand the page to the user as printed, headline first, in English: do not translate it or re-word it. Keep every number and the plausible range exactly as

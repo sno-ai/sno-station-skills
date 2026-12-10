@@ -91,9 +91,10 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    with `--agent <agent> --seat <B> --receipt <call-deliveryReceipt>`. Unknown or wrong provider
    fails that candidate; log the seat/model/error and try the next pick candidate with B paused.
    Claude Code/Codex/Gemini/Grok vendors are fixed. For OpenCode, get B's session ID from `.opencode_session`
-   in `<state>/<B>/reachable.json` and run `opencode api --standalone GET /api/session/<id>/message`.
-   Use the call's `deliveryReceipt` to locate the delivery and read `.model.providerID` and the model ID
-   from the assistant message that answers it. Use the answering model's vendor, resolving reseller
+   in `<state>/<B>/reachable.json`, where `<state>` is Reach's state root `${SNO_REACH_ROOT:-~/.local/state/sno-reach}`.
+   `opencode api --standalone GET /api/session/<id>/message` lists messages newest first. Find the user
+   message carrying the call's `deliveryReceipt` and read `.model.providerID` and the model ID from
+   the assistant entry listed immediately before it. Use the answering model's vendor, resolving reseller
    providers by the model name. Cursor uses its integrated concrete model/vendor read.
    A then repeats and compares its Git/untracked-file observations. Any difference or incomplete brief fails the transfer; A retains ownership.
 4. **Prepare a new card only for card-backed work.** Use the fresh Message-ID reserved for B under
