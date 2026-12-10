@@ -90,11 +90,18 @@ read_verdict() {
   out="$(bounded 60 "${QUOTA_CMD[@]}" "${args[@]}")" || printf 'rotate-agent-preflight: quota read failed agent=%s; inspecting verdict\n' "$agent" >&2
   jq -r '.vendor.verdict // "unknown"' <<<"$out" 2>/dev/null || printf 'unknown\n'
 }
+fail_quota() {
+  local side="$1" agent="$2" next="$3"
+  if [[ "$agent" == opencode && "$verdict" == unknown ]]; then
+    fail "quota-$side" "OpenCode quota unreadable" "sign in to OpenCode with the same OpenAI account as Codex"
+  fi
+  fail "quota-$side" "$agent quota reads '$verdict'" "$next"
+}
 verdict="$(read_verdict "$FROM")"
-[[ "$verdict" =~ ^(go|short_only|wait|owner_action|unread)$ ]] || fail quota-from "$FROM quota reads '$verdict'" "read the sender model before arming"
+[[ "$verdict" =~ ^(go|short_only|wait|owner_action|unread)$ ]] || fail_quota from "$FROM" "read the sender model before arming"
 ok quota-from
 verdict="$(read_verdict "$TO")"
-[[ "$verdict" =~ ^(go|short_only|unread)$ ]] || fail quota-to "$TO quota reads '$verdict'" "try the next candidate"
+[[ "$verdict" =~ ^(go|short_only|unread)$ ]] || fail_quota to "$TO" "try the next candidate"
 ok quota-to
 
 # 5. A live receiver of the --to vendor in this checkout: spawn on a tmux seat, wait for

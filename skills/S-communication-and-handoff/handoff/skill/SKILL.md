@@ -195,6 +195,10 @@ does not compare what is staged, and it checks the checkout the record names, no
 
 Try the exact original vendor session first through `sno rotate-agent-resume`. An unavailable
 session rebuilds from the same readable record, applicable Reach card and scoped memory.
+OpenCode can send or receive a quota-triggered rotation only when it is signed in to the
+same OpenAI account as Codex. The rotation preflight names that account requirement
+when the quota is unreadable.
+
 Known exhausted quota skips original-vendor execution; unknown quota or authentication failure
 is not exhausted quota. If no other vendor can run, retain the brief and report the quota
 blocker and that other-vendor takeover was skipped; no recovery has completed yet.
