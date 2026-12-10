@@ -418,7 +418,8 @@ check "without agy, Gemini CLI reviews from a throwaway home with the login (inc
 
 # ---- Grok and OpenCode commands are replaced only at the CLI boundary -------
 case_grok_reviewer() {
-    local home="$ROOT/grok-home-$1" report="$ROOT/grok-review-$1.md"
+    local home="$ROOT/grok-home-$1" report="$ROOT/grok-review-$1.md" model='"grok-fixture"'
+    [[ "$1" != default-model ]] || model=null
     mkdir -p "$home/.grok" "$home/.claude"
     printf '{}\n' > "$home/.grok/auth.json"
     if [[ "$1" == with-config ]]; then
@@ -433,31 +434,41 @@ if [[ "$CONFIG_CASE" == with-config ]]; then
 else
     [[ ! -e "$HOME/.grok/config.toml" ]] || exit 11
 fi
-[[ "$1" == --prompt-file && "$3 $4 $5 $6 $7 $8 $9" == '--output-format json --permission-mode plan --no-memory --model grok-fixture' ]] || exit 12
+[[ "$1" == --prompt-file && "$3 $4 $5 $6 $7" == '--output-format json --permission-mode plan --no-memory' ]] || exit 12
+if [[ "$CONFIG_CASE" == default-model ]]; then
+    [[ $# == 7 ]] || exit 12
+else
+    [[ "${8:-} ${9:-}" == '--model grok-fixture' && $# == 9 ]] || exit 12
+fi
 grep -q '^\[sno-oneshot\]' "$2" || exit 13
 printf '%s\n' '{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-grok","sessionId":"grok-1","modelUsage":{"grok-fixture":{}}}'
 STUB
     chmod +x "$ROOT/bin/grok"
     HOME="$home" GROK_HOME="$home/.grok" TEST_HOME="$home" CONFIG_CASE="$1" \
         REVIEW_REVIEWER=grok REVIEW_OUTPUT_FILE="$report" \
-        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"grok","provider":"xai","model":"grok-fixture","vendor":"xai"}]}' \
+        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"grok","provider":"xai","model":'$model',"vendor":"xai"}]}' \
         run_review "$TARGET" && grep -q 'review-from-grok' "$report"
 }
 check 'Grok reviews from an isolated home with its tied model' case_grok_reviewer with-config
+check 'Grok reviews without a model flag when its pick has no model' case_grok_reviewer default-model
 check 'Grok reviews when its config file is absent' case_grok_reviewer without-config
 
 case_opencode_reviewer() {
     local home="$ROOT/opencode-home-$1" data="$ROOT/opencode-data-$1" rc=0
-    mkdir -p "$home" "$data/opencode"
+    local report="$ROOT/opencode-$1.md" args="$ROOT/opencode-$1.args" err="$ROOT/opencode-$1.err"
+    mkdir -p "$home/config/opencode" "$data/opencode"
+    printf '%s\n' '{"provider":{"acme":{"name":"Fixture provider"}},"model":"acme/default","plugin":["fixture-plugin"]}' > "$home/config/opencode/opencode.json"
     sqlite3 "$data/opencode/opencode.db" 'CREATE TABLE credential (value TEXT); INSERT INTO credential VALUES ("fixture-login");'
     cat > "$ROOT/bin/opencode" <<'STUB'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >> "$OPENCODE_ARGS"
 [[ "$XDG_DATA_HOME" == "$TEST_DATA" && -z "${OPENCODE_SESSION_ID:-}" ]] || exit 11
-if [[ "$*" == 'run --standalone --format json -m openai/judge-1 --agent sno-review' ]]; then
+if [[ "$1" == run ]]; then
     [[ "$HOME" == "$TMPDIR/"* && "${OPENCODE_CONFIG_DIR:-$XDG_CONFIG_HOME/opencode}" == "$HOME/.config/opencode" ]] || exit 17
     [[ -z "$(find . -mindepth 1 -print -quit)" ]] || exit 16
     [[ "$(sqlite3 "$XDG_DATA_HOME/opencode/opencode.db" 'SELECT value FROM credential;')" == fixture-login ]] || exit 12
-    jq -e '.agents["sno-review"].permissions[0] == {action:"*",resource:"*",effect:"deny"}' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
+    jq -e '.agents["sno-review"].permissions[0] == {action:"*",resource:"*",effect:"deny"}
+        and .provider.acme.name == "Fixture provider" and .model == "acme/default" and (has("plugin") | not)' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
     grep -q '^\[sno-oneshot\]' || exit 14
     printf '%s\n' '{"type":"text","sessionID":"ses_review","part":{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-opencode"}}'
 elif [[ "$*" == 'api --standalone GET /api/session/ses_review/message' ]]; then
@@ -467,19 +478,29 @@ else
 fi
 STUB
     chmod +x "$ROOT/bin/opencode"
-    HOME="$home" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_CONFIG_DIR="$home/.config/opencode" \
-        OPENCODE_SESSION_ID=ses_caller ANSWER_PROVIDER="$1" \
-        REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$ROOT/opencode-$1.md" \
-        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"openai","model":"judge-1","vendor":"openai"}]}' \
+    HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_CONFIG_DIR="$home/.config/opencode" \
+        OPENCODE_SESSION_ID=ses_caller OPENCODE_ARGS="$args" ANSWER_PROVIDER="${4:-acme}" \
+        REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$report" REVIEW_ERR="$err" \
+        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"acme","model":'"$2"',"vendor":"local:acme"}]}' \
         run_review "$TARGET" || rc=$?
-    if [[ "$1" == openai ]]; then
-        [[ "$rc" == 0 ]] && grep -q 'review-from-opencode' "$ROOT/opencode-openai.md"
+    if [[ -z "$3" ]]; then
+        [[ "$rc" == 2 && ! -e "$args" && ! -s "$report" ]] && grep -Fq 'skipped agent=opencode reason=missing-tied-model' "$err"
+        return
+    fi
+    if [[ ! -f "$args" ]] || ! grep -Fxq -- "run --standalone --archived --format json -m $3 --agent sno-review" "$args"; then
+        cat "$err" >&2
+        return 1
+    fi
+    if [[ "$1" == same-vendor ]]; then
+        [[ "$rc" == 2 && ! -s "$report" ]] && has 'same-vendor-answer'
     else
-        [[ "$rc" == 2 && ! -s "$ROOT/opencode-anthropic.md" ]] && has 'same-vendor-answer'
+        [[ "$rc" == 0 ]] && grep -Fq 'review-from-opencode' "$report" && has '"outcome":"success"'
     fi
 }
-check 'OpenCode reviews with a private standalone run and reads the answering provider' case_opencode_reviewer openai
-check 'OpenCode answer from the author vendor is rejected' case_opencode_reviewer anthropic
+check 'OpenCode reviews with a private standalone run and reads the answering provider' case_opencode_reviewer plain '"judge-1"' acme/judge-1
+check 'OpenCode prefixes the provider when the model contains a slash' case_opencode_reviewer slash '"vendor/judge-1"' acme/vendor/judge-1
+check 'OpenCode skips a null model without starting a review' case_opencode_reviewer missing null ''
+check 'OpenCode answer from the author vendor is rejected' case_opencode_reviewer same-vendor '"judge-1"' acme/judge-1 anthropic
 
 case_new_callers() {
     local caller="$1" capture="$ROOT/$1-pick" report="$ROOT/$1-caller.md"

@@ -839,7 +839,7 @@ activity_size() {
 # Run and query the answer with the same OpenCode data directory and isolated config.
 run_opencode_review() {
     local model="$1" stdout_file="$2" session
-    opencode run --standalone --format json -m "$model" --agent sno-review > "$stdout_file" || return
+    opencode run --standalone --archived --format json -m "$model" --agent sno-review > "$stdout_file" || return
     session=$(jq -ser 'map(select(.type == "text")) | last | .sessionID | strings' "$stdout_file") || return
     opencode api --standalone GET "/api/session/$session/message" > "$reviewer_tmp/answer.json"
 }
@@ -942,6 +942,7 @@ run_reviewer_once() {
         reviewer_tmp=$(mktemp -d) || return 1
         local source_grok="${GROK_HOME:-$HOME/.grok}"
         local home="$reviewer_tmp/home" source_data="${XDG_DATA_HOME:-$HOME/.local/share}"
+        local source_config="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
         mkdir -p -- "$reviewer_tmp/cwd" "$home" || return 1
         (
             cd -- "$reviewer_tmp/cwd" || exit 1
@@ -958,10 +959,18 @@ run_reviewer_once() {
                     cp -- "$source_grok/config.toml" "$GROK_HOME/" ||
                         log "[run-adversarial-review] could not copy Grok config.toml; continuing with defaults"
                 fi
-                exec grok --prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory --model "$REVIEWER_MODEL"
+                local grok_args=(--prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory)
+                if [[ -n "$REVIEWER_MODEL" ]]; then grok_args+=(--model "$REVIEWER_MODEL"); fi
+                exec grok "${grok_args[@]}"
             fi
             export XDG_DATA_HOME="$source_data"
-            export OPENCODE_CONFIG_CONTENT='{"agents":{"sno-review":{"mode":"primary","permissions":[{"action":"*","resource":"*","effect":"deny"}]}}}'
+            local config='{}'
+            if [[ -f "$source_config" ]]; then
+                config=$(jq -c '{provider, model} | with_entries(select(.value != null))' "$source_config") || exit 1
+            fi
+            OPENCODE_CONFIG_CONTENT=$(jq -c '. + {agents: {"sno-review": {mode: "primary",
+                permissions: [{action: "*", resource: "*", effect: "deny"}]}}}' <<< "$config") || exit 1
+            export OPENCODE_CONFIG_CONTENT
             run_opencode_review "$REVIEWER_MODEL" "$stdout_file"
         ) < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
     elif [[ "$REVIEWER" == codex ]]; then
@@ -1120,17 +1129,17 @@ run_with_candidates() {
                 REVIEWER_VENDOR=google ;;
             grok) REVIEWER_VENDOR=xai ;;
             opencode)
-                if [[ "$REVIEWER_MODEL" != */* ]]; then
+                if [[ -n "$REVIEWER_PROVIDER" ]]; then
                     REVIEWER_MODEL="$REVIEWER_PROVIDER/$REVIEWER_MODEL"
+                fi
+                if [[ "$REVIEWER_MODEL" != ?*/?* ]]; then
+                    log "[run-adversarial-review] skipped agent=$REVIEWER reason=missing-tied-model"
+                    continue
                 fi
                 REVIEWER_VENDOR=$(normalize_vendor "${REVIEWER_MODEL%%/*}") ;;
             *) log "[run-adversarial-review] skipped agent=$REVIEWER model=$REVIEWER_MODEL reason=unavailable"; continue ;;
         esac
         [[ "$REVIEWER_VENDOR" != "$AUTHOR_VENDOR" ]] || continue
-        if [[ "$REVIEWER" == grok && -z "$REVIEWER_MODEL" || "$REVIEWER" == opencode && "$REVIEWER_MODEL" == /* || "$REVIEWER" == opencode && "$REVIEWER_MODEL" == */ ]]; then
-            log "[run-adversarial-review] skipped agent=$REVIEWER reason=missing-tied-model"
-            continue
-        fi
         if run_with_retries "$@"; then
             provider=$REVIEWER_PROVIDER
             case "$REVIEWER" in
