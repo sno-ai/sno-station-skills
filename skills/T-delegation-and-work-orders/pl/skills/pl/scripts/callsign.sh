@@ -144,11 +144,11 @@ cmd_claim() {
   local journey="" repo="" kind="executor" session="" label=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --journey) journey="$2"; shift 2 ;;
-      --repo)    repo="$2";    shift 2 ;;
-      --kind)    kind="$2";    shift 2 ;;
-      --session) session="$2"; shift 2 ;;
-      --label)   label="$2";   shift 2 ;;
+      --journey) [ $# -ge 2 ] || { echo "callsign: --journey needs a value" >&2; exit 2; }; journey="$2"; shift 2 ;;
+      --repo)    [ $# -ge 2 ] || { echo "callsign: --repo needs a value" >&2; exit 2; }; repo="$2";    shift 2 ;;
+      --kind)    [ $# -ge 2 ] || { echo "callsign: --kind needs a value" >&2; exit 2; }; kind="$2";    shift 2 ;;
+      --session) [ $# -ge 2 ] || { echo "callsign: --session needs a value" >&2; exit 2; }; session="$2"; shift 2 ;;
+      --label)   [ $# -ge 2 ] || { echo "callsign: --label needs a value" >&2; exit 2; }; label="$2";   shift 2 ;;
       *) echo "callsign: unknown claim arg $1" >&2; exit 2 ;;
     esac
   done
