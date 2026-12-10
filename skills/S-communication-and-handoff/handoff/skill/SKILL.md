@@ -253,7 +253,7 @@ Return <READY_NONCE>, the measured digest and intended checkout. Do not make tas
 Start only after the sender's explicit release names that digest, your card ID when present,
 and its fresh release nonce. Recheck the digest and card identity. Before any task write,
 output HANDOFF_RELEASED followed by that nonce as one standalone line of your reply text, not
-inside a command or tool call, and send it before your first tool call; then continue the
+inside a command or tool call, and send it before the first tool call that writes; then continue the
 authorized task to completion in this checkout. Do not ask again for
 permission already transferred. Report the final result to the continuing recipient/session
 named in the brief; this is not a supervised helper assignment.
@@ -267,6 +267,6 @@ Your original work card is <B_CARD_ID_OR_NO_CARD>. Release nonce: <RELEASE_NONCE
 Check the digest and card identity against your verified brief. If they differ, report the
 mismatch and remain paused. Before any task write, emit exactly HANDOFF_RELEASED followed
 by <RELEASE_NONCE> as one standalone line of your reply text, not inside a command or tool
-call, before your first tool call. Then perform the authorized task and report its
+call, before any tool call that writes. Then perform the authorized task and report its
 result to the continuing recipient or owner session named in the brief.
 ```
