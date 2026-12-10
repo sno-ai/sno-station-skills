@@ -321,7 +321,15 @@ SH
 cat >"$root/bin/opencode" <<'SH'
 #!/usr/bin/env bash
 [[ "$*" == 'run --standalone --format json -m acme/judge-1 --agent sno-review' ]] || exit 1
-grep '^\[sno-oneshot\]' >/dev/null || exit 1
+prompt="$(cat)"
+[[ "$prompt" == '[sno-oneshot] '* ]] || exit 1
+case "$prompt" in
+  *'Checking the import count.'*) [[ "$prompt" == *$'FAILING OUTPUT: FAIL: parser test\nExpected two imports'* ]] || exit 1 ;;
+  *'Checking the lint command.'*) [[ "$prompt" == *'FAILING OUTPUT: Could not start lint'* ]] || exit 1 ;;
+esac
+[[ "$XDG_DATA_HOME" == "$FAKE_ROOT/data" && -f "$XDG_DATA_HOME/opencode/opencode.db" ]] || exit 1
+[[ "$OPENCODE_DB" == "$FAKE_ROOT/data/opencode/opencode.db" && -z "$(find . -mindepth 1 -print -quit)" ]] || exit 1
+jq -e '.agents["sno-review"].permissions == [{action: "*", resource: "*", effect: "deny"}]' <<<"$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 1
 printf '{"type":"text","part":{"text":"SELF"}}\n'
 SH
 chmod +x "$root/bin/grok" "$root/bin/opencode"
@@ -334,19 +342,32 @@ INSERT INTO session_message VALUES
   ('u1','ses_demo','user',1,1796301000000,'{"text":"fix imports"}'),
   ('a1','ses_demo','assistant',2,1796301001000,'{}'),
   ('u2','ses_internal','user',1,1796301000000,'{"text":"[sno-oneshot] run a review"}'),
-  ('a2','ses_internal','assistant',2,1796301001000,'{}');
+  ('a2','ses_internal','assistant',2,1796301001000,'{}'),
+  ('u3','ses_completed','user',1,1796301000000,'{"text":"run the tests"}'),
+  ('a3','ses_completed','assistant',2,1796301001000,'{}'),
+  ('u4','ses_error','user',1,1796301000000,'{"text":"run lint"}'),
+  ('a4','ses_error','assistant',2,1796301001000,'{}');
 INSERT INTO session_part VALUES
   ('a1',0,'text','{"text":"My mistake: my earlier edit broke the OpenCode import."}'),
-  ('a2',0,'text','{"text":"My mistake: an internal answer must not count."}');
+  ('a2',0,'text','{"text":"My mistake: an internal answer must not count."}'),
+  ('a3',0,'tool','{"name":"bash","state":{"status":"completed","input":{"command":"make test"},"metadata":{},"content":[{"type":"text","text":"FAIL: parser test"},{"type":"text","text":"Expected two imports"}]}}'),
+  ('a3',1,'text','{"text":"Checking the import count."}'),
+  ('a4',0,'tool','{"name":"bash","state":{"status":"error","input":{"command":"make lint"},"error":"Could not start lint"}}'),
+  ('a4',1,'text','{"text":"Checking the lint command."}');
 SQL
 status="$(GROK_HOME="$root/grok" HOME="$root" run self --agent grok --since 2026-09-20 --list --stats "$root/stats.jsonl")"
 [[ "$status" == 0 ]] && has 'found by the agent itself: 1' &&
   has 'SELF  grok  g1.jsonl: My mistake: my earlier edit broke the Grok import.' || fail 'counts the real Grok transcript and skips the one-shot'
 ok 'Grok self-check counts a judged moment'
-status="$(XDG_DATA_HOME="$root/data" HOME="$root" run self --agent opencode --since 2026-09-20 --list --stats "$root/stats.jsonl")"
-[[ "$status" == 0 ]] && has 'found by the agent itself: 1' &&
-  has 'SELF  opencode  ses_demo: My mistake: my earlier edit broke the OpenCode import.' || fail 'counts the real OpenCode database and skips the one-shot'
-ok 'OpenCode self-check counts a judged moment'
+status="$(XDG_CONFIG_HOME="$root/.config" XDG_DATA_HOME="$root/data" HOME="$root" run self --agent opencode --since 2026-09-20 --list --stats "$root/stats.jsonl")"
+[[ "$status" == 0 ]] && has 'Candidate moments (an agent reacting to a failure or admitting an error): 3;' ||
+  fail 'OpenCode finds both tool failures and the admission, and skips the one-shot'
+has 'found by the agent itself: 3' &&
+  has 'SELF  opencode  ses_demo: My mistake: my earlier edit broke the OpenCode import.' &&
+  has 'SELF  opencode  ses_completed: Checking the import count.' &&
+  has 'SELF  opencode  ses_error: Checking the lint command.' ||
+  fail 'OpenCode passes both tool outputs to the judge using the original data directory'
+ok 'OpenCode self-check judges the admission and both tool failures'
 
 # many candidates (far more than a pipe buffer) with a small limit: the report must still print
 mkdir -p "$root/big/proj"
