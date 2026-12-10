@@ -227,7 +227,11 @@ function isolatedTurn(cli: 'grok' | 'opencode', model: string | undefined, promp
       model = execFileSync('python3', ['-c', `
 import json, pathlib, sqlite3, sys
 with sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', uri=True) as source:
-    row = source.execute('SELECT model FROM session_v2 WHERE model IS NOT NULL ORDER BY time_updated DESC LIMIT 1').fetchone()
+    row = source.execute("""SELECT model FROM session_v2 AS s
+        WHERE model IS NOT NULL AND agent IS NOT 'sno-review'
+        AND COALESCE((SELECT json_extract(m.data, '$.text') FROM session_message AS m
+            WHERE m.session_id = s.id AND m.type = 'user' ORDER BY m.seq LIMIT 1), '') NOT GLOB '[[]sno-oneshot]*'
+        ORDER BY time_updated DESC LIMIT 1""").fetchone()
     if row:
         model = json.loads(row[0])
         print(model['providerID'] + '/' + model['id'])
