@@ -70,7 +70,7 @@ rotate-agent-preflight --from codex --to claude-code --cwd <checkout> --sender <
 It checks tools, checkout, sender registration, the two selected model quotas, and a
 trial receiver's fresh answer. The trial seat is removed. OpenCode can send or receive a
 quota-triggered rotation only when it is signed in to the same OpenAI account as Codex.
-If the OpenCode quota is unreadable, the preflight names that account requirement. `unread` quota is available;
+If the OpenCode quota check returns an unknown verdict, the preflight prints its reason when available. `unread` quota is available;
 actual start and answer decide whether it works. Do not arm on a `FAIL`: repair the
 named failure or try the next candidate. The preflight is not needed to read a tick.
 
