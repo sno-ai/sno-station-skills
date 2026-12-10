@@ -68,7 +68,9 @@ rotate-agent-preflight --from codex --to claude-code --cwd <checkout> --sender <
 ```
 
 It checks tools, checkout, sender registration, the two selected model quotas, and a
-trial receiver's fresh answer. The trial seat is removed. `unread` quota is available;
+trial receiver's fresh answer. The trial seat is removed. OpenCode can send or receive a
+quota-triggered rotation only when it is signed in to the same OpenAI account as Codex.
+If the OpenCode quota is unreadable, the preflight names that account requirement. `unread` quota is available;
 actual start and answer decide whether it works. Do not arm on a `FAIL`: repair the
 named failure or try the next candidate. The preflight is not needed to read a tick.
 
@@ -150,8 +152,8 @@ to hand off. `restored=no` means all next-agent candidates use resume from disk.
 For a next-agent candidate, map `claude-code` to launch kind `claude`, `cursor` to
 `cursor-agent`; the other launch kinds match their ids. Pass `--model M` and the raw
 `--provider P` to `sno reach spawn`, always with `--window`. Reach initializes an
-OpenClaw model while idle before sending its startup context. Grok and OpenCode can be either the
-sender or receiver. Launch them with `sno reach spawn grok` or `sno reach spawn opencode`, respectively;
+OpenClaw model while idle before sending its startup context. Launch Grok with
+`sno reach spawn grok` and OpenCode with `sno reach spawn opencode`;
 OpenCode's vendor is the provider in the selected model id.
 
 When A can answer, send the order:

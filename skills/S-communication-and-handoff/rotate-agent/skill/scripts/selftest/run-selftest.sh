@@ -148,6 +148,24 @@ for pair in 'grok opencode' 'opencode grok'; do
   out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from "$sender" --to "$receiver" --cwd "$REPO" --quota-cmd "$FAKE" || true)
   check "preflight routes $sender to $receiver" "OK receiver-command|reach spawn $receiver --as preflight.rotate-agent@" "$(grep -m1 receiver-command <<<"$out")|$(cat "$SPAWN_LOG")"
 done
+cat >"$GF/unreadable-quota" <<'SH'
+#!/usr/bin/env bash
+if [[ "$2" == opencode ]]; then
+  printf '{"vendor":{"verdict":"unknown"}}\n'
+else
+  printf '{"vendor":{"verdict":"go"}}\n'
+fi
+SH
+chmod +x "$GF/unreadable-quota"
+for side in from to; do
+  pair=(--from opencode --to grok)
+  [[ "$side" == from ]] || pair=(--from grok --to opencode)
+  rc=0
+  out=$(PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" "${pair[@]}" --cwd "$REPO" --quota-cmd "$GF/unreadable-quota") || rc=$?
+  check "preflight explains unreadable OpenCode quota ($side)" \
+    "1 FAIL quota-$side: OpenCode quota unreadable -> sign in to OpenCode with the same OpenAI account as Codex" \
+    "$rc $(grep -m1 FAIL <<<"$out")"
+done
 front="$(sed -n '1,/^---$/!d;p' "$SKILL/SKILL.md" | sed -n '2,$p')"
 ok=1; grep -q '^name: rotate-agent$' <<<"$front" || ok=0
 for p in subscription-quota-check heartbeat reach; do grep -q "name: $p" <<<"$front" || ok=0; done
