@@ -201,4 +201,17 @@ for flag in --repo --lane --field; do
     fi
 done
 
+for flag in --repo --config-dir; do
+    for args in "$flag" "--check $flag"; do
+        status=0
+        bash "$selftest_dir/../exec-trust.sh" $args >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+        if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+            ! cmp -s - "$test_dir/stderr" <<< "exec-trust: $flag needs a value"; then
+            printf 'exec-trust.sh %s: expected exit 64, empty stdout and only the missing-value error on stderr, got exit %s\n' "$args" "$status" >&2
+            cat -- "$test_dir/stderr" >&2
+            exit 1
+        fi
+    done
+done
+
 printf 'pl rule contract passed\n'
