@@ -89,8 +89,8 @@ Monitor({
 })
 ```
 
-Cursor and Gemini have no `Monitor`: run the same `sno heartbeat` command from the agent's shell and follow the
-reader instruction it prints (the heartbeat skill says how ticks reach Cursor and Gemini).
+Cursor, Gemini, Grok and OpenCode have no `Monitor`: run the same `sno heartbeat` command from the agent's shell and follow the
+reader instruction it prints (the heartbeat skill says how ticks reach these agents).
 
 `--max-hours 0` removes heartbeat's default 24-hour limit; use a finite value when
 requested. Hermes and OpenClaw instead run one background command per tick:
@@ -150,7 +150,9 @@ to hand off. `restored=no` means all next-agent candidates use resume from disk.
 For a next-agent candidate, map `claude-code` to launch kind `claude`, `cursor` to
 `cursor-agent`; the other launch kinds match their ids. Pass `--model M` and the raw
 `--provider P` to `sno reach spawn`, always with `--window`. Reach initializes an
-OpenClaw model while idle before sending its startup context.
+OpenClaw model while idle before sending its startup context. Grok and OpenCode can be either the
+sender or receiver. Launch them with `sno reach spawn grok` or `sno reach spawn opencode`, respectively;
+OpenCode's vendor is the provider in the selected model id.
 
 When A can answer, send the order:
 
@@ -161,8 +163,8 @@ sno reach call <A-seat> "ROTATE: run the handoff skill now; receiver kind <kind>
 The handoff skill verifies readiness without writes. Hermes/OpenClaw readiness
 must be attributed using `rotate-agent-answer-provider --agent <agent> --seat <B-seat>
 --receipt <REACH-RECEIPT-id>` with the call's `deliveryReceipt`. No provider or a
-wrong provider fails that candidate before A releases. Claude Code, Codex and Gemini
-have fixed vendors. Cursor uses the integrated seat's concrete model/vendor reading.
+wrong provider fails that candidate before A releases. Claude Code, Codex, Gemini
+and Grok have fixed vendors. Cursor uses the integrated seat's concrete model/vendor reading.
 An uncertain release is not permission to start competing receivers: inspect the
 seat before proceeding. A known start or acknowledgement failure tries the next.
 

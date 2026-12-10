@@ -167,4 +167,12 @@ printf '#!/usr/bin/env bash\nexit 0\n' >"$root/bin/agy"; chmod +x "$root/bin/agy
 [[ "$(QUOTA_VERDICT=wait TARGET=gemini recover gemini)" == 0 ]] && grep -q '^gemini resume.gemini-gemini@' "$root/spawned" || fail 'Gemini receiver spawn'
 rm -- "$root/bin/agy"
 ok 'with agy installed a Gemini receiver is spawned as sno reach spawn gemini'
+for receiver in grok opencode; do
+  reset_calls
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$root/bin/$receiver"; chmod +x "$root/bin/$receiver"
+  [[ "$(QUOTA_VERDICT=wait TARGET="$receiver" recover "$receiver")" == 0 ]] &&
+    grep -q "^$receiver resume.$receiver-$receiver@" "$root/spawned" &&
+    grep -q '^rebuilt next_action=unfinished ' "$root/out" || fail "$receiver receiver did not rebuild and take ownership"
+  ok "Reach can rebuild with $receiver when the original agent runs out of quota"
+done
 printf '1..%s\n' "$count"
