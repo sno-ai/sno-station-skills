@@ -305,7 +305,8 @@ collect_opencode() {
           elif .part == "text" then {k: "A", t: $d.text}
           elif .part == "tool" then
             (([$d.state.content[]? | select(.type == "text" and (.text | type) == "string") | .text]
-              | join("\n") | select(length > 0)) // $d.state.error // "" | tostring) as $t
+              | join("\n") | select(length > 0))
+              // ($d.state.error | if type == "object" then .message else . end) // "" | tostring) as $t
             | if $d.state.status == "error" or ($t | test($failing; "i")) then {k: "F", t: $t[:300]} else {k: "T"} end
           else empty end | . + {ts: $ts})
     | '"$SKIP_ONESHOT | $PICK"' | . + {agent: "opencode", file: $session}
@@ -388,7 +389,7 @@ NONE: anything else: routine progress (starting the next step, checking that som
     out="$(cd -- "$cwd" && HOME="$home" GROK_HOME="$home/.grok" XDG_CONFIG_HOME="$home/config" \
       XDG_DATA_HOME="$home/data" XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache" SNO_MEMORY_CHILD=1 \
       timeout 180 grok --prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory |
-      jq -r '.result // empty' || true)"
+      jq -r '.result // .text // empty' || true)"
   elif [[ "$agent" == opencode ]]; then
     local home="$work/opencode-home.$i" cwd="$work/opencode-cwd.$i" data_home="${XDG_DATA_HOME:-$HOME/.local/share}" model
     # Without a model OpenCode spends minutes loading installed skills, so the judge uses the person's own default.

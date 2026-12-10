@@ -13,7 +13,8 @@ root = pathlib.Path(sys.argv[1])
 text = " ".join((root / "SKILL.md").read_text(encoding="utf-8").split())
 rules = {
     "two brains": "The product claim is two brains",
-    "changes nothing": "It changes nothing.",
+    "leaves existing records intact": "It leaves those records intact.",
+    "OpenCode keeps marked judging sessions": "`[sno-oneshot]` session in the user's OpenCode history.",
     "mutual review is the peer-review records": "Mutual review** is every review the `peer-review` skill recorded",
     "self-check is judged by the agent's own model": "asks that agent's own model",
     "tells the owner about the excerpts and cost": "sends short excerpts of their conversations",

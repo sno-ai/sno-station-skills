@@ -11,7 +11,7 @@ requires:
 # catch-report
 
 The product claim is two brains: one does the work, another checks it. `sno catch-report` puts numbers on that
-claim from records already on this machine. It changes nothing.
+claim from records already on this machine. It leaves those records intact.
 
 - **Mutual review** is every review the `peer-review` skill recorded: a different model read the work and
   reported problems. `sno catch-report run` prints those numbers.
@@ -43,7 +43,8 @@ line (`cursor-agent` for Cursor, `agy` or `gemini` for Gemini), logged in.
    limits as Cursor. `--agent opencode` reads the OpenCode SQLite conversation database under
    `$XDG_DATA_HOME/opencode` (default `~/.local/share` for `XDG_DATA_HOME`) and needs sqlite3 with JSON support.
    Both skip marked one-shot conversations and use their own CLI to judge from an empty folder with an
-   isolated home.
+   temporary home. OpenCode also uses the user's data directory, so each judging run saves a marked
+   `[sno-oneshot]` session in the user's OpenCode history.
 2. Hand the page to the user as printed, headline first, in English: do not translate it or re-word it. Keep every number and the plausible range exactly as
    printed, keep the quotes, and keep the "How to read this" notes. Do not round up, do not add a claim the page
    does not make, and do not say the findings are "real problems" or whose work was wrong: the records hold no
