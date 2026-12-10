@@ -454,6 +454,7 @@ case_opencode_reviewer() {
 #!/usr/bin/env bash
 [[ "$XDG_DATA_HOME" == "$TEST_DATA" && -z "${OPENCODE_SESSION_ID:-}" ]] || exit 11
 if [[ "$*" == 'run --standalone --format json -m openai/judge-1 --agent sno-review' ]]; then
+    [[ "$HOME" == "$TMPDIR/"* && "${OPENCODE_CONFIG_DIR:-$XDG_CONFIG_HOME/opencode}" == "$HOME/.config/opencode" ]] || exit 17
     [[ -z "$(find . -mindepth 1 -print -quit)" ]] || exit 16
     [[ "$(sqlite3 "$XDG_DATA_HOME/opencode/opencode.db" 'SELECT value FROM credential;')" == fixture-login ]] || exit 12
     jq -e '.agents["sno-review"].permissions[0] == {action:"*",resource:"*",effect:"deny"}' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
@@ -466,7 +467,8 @@ else
 fi
 STUB
     chmod +x "$ROOT/bin/opencode"
-    HOME="$home" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_SESSION_ID=ses_caller ANSWER_PROVIDER="$1" \
+    HOME="$home" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_CONFIG_DIR="$home/.config/opencode" \
+        OPENCODE_SESSION_ID=ses_caller ANSWER_PROVIDER="$1" \
         REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$ROOT/opencode-$1.md" \
         STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"openai","model":"judge-1","vendor":"openai"}]}' \
         run_review "$TARGET" || rc=$?
