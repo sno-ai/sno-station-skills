@@ -31,7 +31,7 @@ export function cursorUserText(text: string): string | undefined {
 }
 
 // The repository the agent's memory hooks recorded for a conversation; '' (unscoped) when there is none.
-export function recordedProject(agent: 'cursor' | 'gemini', id: string, log: string[]): string {
+export function recordedProject(agent: 'cursor' | 'gemini' | 'grok', id: string, log: string[]): string {
   const path = join(process.env.SNO_PROFILE_DIR ?? join(homedir(), '.sno'), agent, 'conversations', `${id}.json`);
   if (!existsSync(path)) return '';
   try {

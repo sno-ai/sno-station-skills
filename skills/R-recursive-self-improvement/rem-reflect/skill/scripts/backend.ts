@@ -1,17 +1,17 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { isObject } from './config.ts';
+import { defaultConfig, isObject } from './config.ts';
 import type { Config } from './config.ts';
 import { message } from './text.ts';
 import type { Harness } from './identity.ts';
 import { CeilingReached, ceilings } from './session.ts';
 import { onPath } from './gemini.ts';
 
-export type Cli = 'claude' | 'codex' | 'hermes' | 'openclaw' | 'cursor' | 'gemini';
+export type Cli = 'claude' | 'codex' | 'hermes' | 'openclaw' | 'cursor' | 'gemini' | 'grok' | 'opencode';
 // `kind` records the call role without inferring it from the prompt shape.
 export interface SpawnRequest { cli: Cli; model?: string; provider?: string; cwd: string; input: string; kind?: 'labeler' | 'model' | 'preflight' }
 export interface Backend {
@@ -34,7 +34,7 @@ function killGroup(pid: number | undefined): void {
   try { process.kill(-pid, 'SIGKILL'); } catch { /* the group is already gone */ }
 }
 
-// Only Cursor and Gemini CLI need a temporary home; the other agents keep the mainline login mechanism.
+// Cursor and Gemini CLI reuse their isolated homes. Grok and OpenCode isolate config per call.
 export function seedLoopHomes(store: string, config: Config, log: string[]): void {
   if (existsSync(config.cursor_root)) seedCursorHome(join(store, '.loop-home', 'cursor'), log);
   // Only when the run will use Gemini CLI: with agy installed the copied login would never be used.
@@ -112,6 +112,7 @@ export class RealBackend implements Backend {
   // `claude -p` with no positional prompt reads stdin; `codex exec -` reads stdin.
   spawn({ cli, model, provider, cwd, input }: SpawnRequest): { stdout: string } {
     if (cli === 'gemini') return this.spawnGemini(model, cwd, input);
+    if (cli === 'grok' || cli === 'opencode') return this.spawnIsolated(cli, model, input);
     const stationAgent = cli === 'hermes' || cli === 'openclaw';
     if (stationAgent) input = `[sno-oneshot] Station one-shot run, not a user session.\n${input}`;
     const args = cli === 'claude' ? ['-p', '--output-format', 'text', '--allowedTools', 'Read,Grep,Glob', ...this.isolation(cli)]
@@ -162,6 +163,14 @@ export class RealBackend implements Backend {
     if (!stdout) throw new BackendError('labeler-invalid-response', 'openclaw: empty answer');
     return { stdout };
   }
+  private spawnIsolated(cli: 'grok' | 'opencode', model: string | undefined, prompt: string): { stdout: string } {
+    if (!this.loopHomeBase) throw new BackendError('labeler-unavailable', `${cli}: isolated home required`);
+    mkdirSync(this.loopHomeBase, { recursive: true, mode: 0o700 });
+    const home = mkdtempSync(join(this.loopHomeBase, `${cli}-`));
+    try {
+      return isolatedTurn(cli, model, prompt, home, this.perCallMs);
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  }
   // Gemini, read-only plan mode, prompt on stdin, both runtimes marked so our hooks and the next harvest skip the run.
   // agy (preferred when installed) has no isolated home: it reads stdin only as stream-json and keeps the run in the
   // real ~/.gemini; Gemini CLI runs in the isolated home seeded above.
@@ -192,4 +201,61 @@ export class RealBackend implements Backend {
     if (!isObject(result) || typeof result.response !== 'string') throw new BackendError('labeler-invalid-response', `${agy ? 'agy' : 'gemini'}: no successful response`);
     return { stdout: result.response };
   }
+}
+
+function isolatedTurn(cli: 'grok' | 'opencode', model: string | undefined, prompt: string, home: string, timeout: number): { stdout: string } {
+  const cwd = join(home, 'work');
+  mkdirSync(cwd);
+  const input = `[sno-oneshot] Station one-shot run, not a user session.\n${prompt}`;
+  const { grok_root, opencode_root } = defaultConfig();
+  const env = { PATH: process.env.PATH, HOME: home, SNO_MEMORY_CHILD: '1' };
+  let args: string[];
+  if (cli === 'grok') {
+    const target = join(home, '.grok');
+    mkdirSync(target, { mode: 0o700 });
+    for (const name of ['auth.json', 'config.toml']) {
+      const source = join(grok_root, name);
+      if (existsSync(source)) copyFileSync(source, join(target, name));
+    }
+    const promptFile = join(home, 'prompt');
+    writeFileSync(promptFile, input, { mode: 0o600 });
+    args = ['--prompt-file', promptFile, '--output-format', 'json', '--permission-mode', 'plan', '--no-memory'];
+    if (model) args.push('--model', model);
+  } else {
+    const database = join(opencode_root, 'opencode.db');
+    if (!model && existsSync(database)) {
+      model = execFileSync('python3', ['-c', `
+import json, pathlib, sqlite3, sys
+with sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', uri=True) as source:
+    row = source.execute("""SELECT model FROM session_v2 AS s
+        WHERE model IS NOT NULL AND agent IS NOT 'sno-review'
+        AND COALESCE((SELECT json_extract(m.data, '$.text') FROM session_message AS m
+            WHERE m.session_id = s.id AND m.type = 'user' ORDER BY m.seq LIMIT 1), '') NOT GLOB '[[]sno-oneshot]*'
+        ORDER BY time_updated DESC LIMIT 1""").fetchone()
+    if row:
+        model = json.loads(row[0])
+        print(model['providerID'] + '/' + model['id'])
+`, database], { encoding: 'utf8', timeout: Math.min(timeout, 20_000) }).trim();
+    }
+    if (!model) throw new BackendError('labeler-unavailable', 'opencode: no model in session data');
+    Object.assign(env, { XDG_DATA_HOME: dirname(opencode_root), OPENCODE_CONFIG_CONTENT: JSON.stringify({ agents: { 'sno-review': {
+      mode: 'primary', permissions: [{ action: '*', resource: '*', effect: 'deny' }],
+    } } }) });
+    args = ['run', '--standalone', '--format', 'json', '-m', model, '--agent', 'sno-review'];
+  }
+  const child = spawnSync(cli, args, { cwd, env, input, encoding: 'utf8', timeout, killSignal: 'SIGKILL',
+    detached: true, maxBuffer: 64 * 1024 * 1024 });
+  killGroup(child.pid);
+  if (isObject(child.error) && child.error.code === 'ETIMEDOUT') throw new CeilingReached('per-call-timeout');
+  if (child.error || child.status !== 0) throw new BackendError('labeler-unavailable', `${cli}: ${child.error ?? `exit ${child.status}`}`);
+  let stdout: string;
+  try {
+    const events: unknown[] = cli === 'grok' ? [JSON.parse(child.stdout)] : child.stdout.trim().split('\n').map(line => JSON.parse(line));
+    stdout = events.filter(isObject).flatMap(event => {
+      if (cli === 'grok') return typeof event.text === 'string' ? [event.text] : [];
+      return event.type === 'text' && isObject(event.part) && typeof event.part.text === 'string' ? [event.part.text] : [];
+    }).join('\n');
+  } catch { throw new BackendError('labeler-invalid-response', `${cli}: output is not JSON`); }
+  if (!stdout.trim()) throw new BackendError('labeler-invalid-response', `${cli}: empty answer`);
+  return { stdout };
 }

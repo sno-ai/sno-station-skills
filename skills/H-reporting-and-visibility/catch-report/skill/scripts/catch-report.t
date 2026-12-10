@@ -302,6 +302,83 @@ status="$(PATH="$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20
 grep -q '^not judged: gemini -> the agy or gemini command is not installed' "$root/out" || fail 'with neither agy nor gemini installed, both commands are named'
 ok '--agent gemini reads Gemini conversations and judges them with agy, else Gemini CLI'
 
+# Real conversation formats, with only the external adjudicator replaced.
+mkdir -p "$root/grok/agent-host/projects/demo/agent-transcripts/"{g1,internal} "$root/data/opencode"
+{
+  cr user $'<user_query>\nfix imports\n</user_query>'
+  cr assistant 'My mistake: my earlier edit broke the Grok import.'
+} >"$root/grok/agent-host/projects/demo/agent-transcripts/g1/g1.jsonl"
+{
+  cr user $'<user_query>\n[sno-oneshot] review a patch\n</user_query>'
+  cr assistant 'My mistake: an internal answer must not count.'
+} >"$root/grok/agent-host/projects/demo/agent-transcripts/internal/internal.jsonl"
+cat >"$root/bin/grok" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" == --prompt-file && "$*" == *'--permission-mode plan --no-memory' ]] || exit 1
+grep -q '^\[sno-oneshot\]' "$2" || exit 1
+printf '%s\n' "$GROK_REPLY"
+SH
+cat >"$root/bin/opencode" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == 'run --standalone --format json -m acme/judge-1 --agent sno-review' ]] || exit 1
+prompt="$(cat)"
+[[ "$prompt" == '[sno-oneshot] '* ]] || exit 1
+case "$prompt" in
+  *'Checking the import count.'*) [[ "$prompt" == *$'FAILING OUTPUT: FAIL: parser test\nExpected two imports'* ]] || exit 1 ;;
+  *'Checking the lint command.'*) [[ "$prompt" == *'FAILING OUTPUT: Could not start lint'* ]] || exit 1 ;;
+  *'Checking the build command.'*) [[ "$prompt" == *'FAILING OUTPUT: Could not start build'* ]] || exit 1 ;;
+esac
+[[ "$HOME" == "$TMPDIR/"* && "$OPENCODE_CONFIG_DIR" == "$HOME/config/opencode" ]] || exit 1
+[[ "$XDG_DATA_HOME" == "$FAKE_ROOT/data" && -f "$XDG_DATA_HOME/opencode/opencode.db" ]] || exit 1
+[[ "$OPENCODE_DB" == "$FAKE_ROOT/data/opencode/opencode.db" && -z "$(find . -mindepth 1 -print -quit)" ]] || exit 1
+jq -e '.agents["sno-review"].permissions == [{action: "*", resource: "*", effect: "deny"}]' <<<"$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 1
+printf '{"type":"text","part":{"text":"SELF"}}\n'
+SH
+chmod +x "$root/bin/grok" "$root/bin/opencode"
+mkdir -p "$root/.config/opencode"
+printf '{"model":"acme/judge-1"}\n' >"$root/.config/opencode/opencode.json"
+sqlite3 "$root/data/opencode/opencode.db" <<'SQL'
+CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INT, time_created INT, data TEXT);
+CREATE TABLE session_part(message_id TEXT, ordinal INT, type TEXT, data TEXT);
+INSERT INTO session_message VALUES
+  ('u1','ses_demo','user',1,1796301000000,'{"text":"fix imports"}'),
+  ('a1','ses_demo','assistant',2,1796301001000,'{}'),
+  ('u2','ses_internal','user',1,1796301000000,'{"text":"[sno-oneshot] run a review"}'),
+  ('a2','ses_internal','assistant',2,1796301001000,'{}'),
+  ('u3','ses_completed','user',1,1796301000000,'{"text":"run the tests"}'),
+  ('a3','ses_completed','assistant',2,1796301001000,'{}'),
+  ('u4','ses_error','user',1,1796301000000,'{"text":"run lint"}'),
+  ('a4','ses_error','assistant',2,1796301001000,'{}'),
+  ('u5','ses_error_string','user',1,1796301000000,'{"text":"run build"}'),
+  ('a5','ses_error_string','assistant',2,1796301001000,'{}');
+INSERT INTO session_part VALUES
+  ('a1',0,'text','{"text":"My mistake: my earlier edit broke the OpenCode import."}'),
+  ('a2',0,'text','{"text":"My mistake: an internal answer must not count."}'),
+  ('a3',0,'tool','{"name":"bash","state":{"status":"completed","input":{"command":"make test"},"metadata":{},"content":[{"type":"text","text":"FAIL: parser test"},{"type":"text","text":"Expected two imports"}]}}'),
+  ('a3',1,'text','{"text":"Checking the import count."}'),
+  ('a4',0,'tool','{"name":"bash","state":{"status":"error","input":{"command":"make lint"},"error":{"type":"tool.execution","message":"Could not start lint"}}}'),
+  ('a4',1,'text','{"text":"Checking the lint command."}'),
+  ('a5',0,'tool','{"name":"bash","state":{"status":"error","input":{"command":"make build"},"error":"Could not start build"}}'),
+  ('a5',1,'text','{"text":"Checking the build command."}');
+SQL
+for reply in '{"result":"SELF","text":"NONE"}' '{"text":"SELF"}'; do
+  status="$(GROK_REPLY="$reply" GROK_HOME="$root/grok" HOME="$root" run self --agent grok --since 2026-09-20 --list --stats "$root/stats.jsonl")"
+  [[ "$status" == 0 ]] && has 'found by the agent itself: 1' &&
+    has 'SELF  grok  g1.jsonl: My mistake: my earlier edit broke the Grok import.' || fail "counts the Grok verdict from $reply and skips the one-shot"
+done
+ok 'Grok self-check counts a judged moment'
+mkdir -p "$root/tmp"
+status="$(TMPDIR="$root/tmp" XDG_CONFIG_HOME="$root/.config" XDG_DATA_HOME="$root/data" HOME="$root" run self --agent opencode --since 2026-09-20 --list --stats "$root/stats.jsonl")"
+[[ "$status" == 0 ]] && has 'Candidate moments (an agent reacting to a failure or admitting an error): 4;' ||
+  fail 'OpenCode finds three tool failures and the admission, and skips the one-shot'
+has 'found by the agent itself: 4' &&
+  has 'SELF  opencode  ses_demo: My mistake: my earlier edit broke the OpenCode import.' &&
+  has 'SELF  opencode  ses_completed: Checking the import count.' &&
+  has 'SELF  opencode  ses_error: Checking the lint command.' &&
+  has 'SELF  opencode  ses_error_string: Checking the build command.' ||
+  fail 'OpenCode passes all three tool outputs to the judge using the original data directory'
+ok 'OpenCode self-check judges the admission and three tool failures, including object and string errors'
+
 # many candidates (far more than a pipe buffer) with a small limit: the report must still print
 mkdir -p "$root/big/proj"
 long="My mistake: I introduced a bug in the handler here. $(printf 'detail %.0s' $(seq 1 60))"

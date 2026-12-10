@@ -134,16 +134,18 @@ callsign='' runtime='' session_file='' stale_seconds="$STALE_SECONDS_DEFAULT" as
 pid_arg='' checkout_arg=''
 while (($# > 0)); do
     case "$1" in
-        --callsign|--pid|--checkout|--runtime|--session-file|--stale-seconds)
-            (($# >= 2)) || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; } ;;
-    esac
-    case "$1" in
-        --callsign)       callsign="${2:-}"; shift 2 ;;
-        --pid)            pid_arg="${2:-}"; shift 2 ;;
-        --checkout)       checkout_arg="${2:-}"; shift 2 ;;
-        --runtime)        runtime="${2:-}"; shift 2 ;;
-        --session-file)   session_file="${2:-}"; shift 2 ;;
-        --stale-seconds)  stale_seconds="${2:-}"; shift 2 ;;
+        --callsign)       [[ $# -ge 2 ]] || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; }
+                          callsign="${2:-}"; shift 2 ;;
+        --pid)            [[ $# -ge 2 ]] || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; }
+                          pid_arg="${2:-}"; shift 2 ;;
+        --checkout)       [[ $# -ge 2 ]] || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; }
+                          checkout_arg="${2:-}"; shift 2 ;;
+        --runtime)        [[ $# -ge 2 ]] || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; }
+                          runtime="${2:-}"; shift 2 ;;
+        --session-file)   [[ $# -ge 2 ]] || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; }
+                          session_file="${2:-}"; shift 2 ;;
+        --stale-seconds)  [[ $# -ge 2 ]] || { printf 'exec-state: %s needs a value\n' "$1" >&2; exit 64; }
+                          stale_seconds="${2:-}"; shift 2 ;;
         --json)           as_json=yes; shift ;;
         -h|--help)        sed -n '/^# usage:/,/^# 69 a required/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) printf 'exec-state: unsupported option: %s\n' "$1" >&2; exit 64 ;;

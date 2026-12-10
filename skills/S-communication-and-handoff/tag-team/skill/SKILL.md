@@ -17,7 +17,7 @@ and reviews through Reach, the messaging layer between agents (see the `reach` s
 command itself brings back only the first review; following the rest is your job (below).
 
 Needs: the `sno` command with its Reach program, version 2.1.7 or later, tmux, and at least
-one signed-in agent CLI (Claude Code, Codex, Cursor, Gemini, Hermes or OpenClaw).
+one signed-in agent CLI (Claude Code, Codex, Cursor, Gemini, Grok, OpenCode, Hermes or OpenClaw).
 
 ## Before you start
 

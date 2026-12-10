@@ -18,6 +18,16 @@ calls in the examples. In tmux, run the arm command with the shell tool's `is_ba
 `setsid nohup sno heartbeat … >/dev/null 2>&1 & sleep 3` as the last action of the run, with an interval of at least
 3 minutes. Details: the paragraph starting "Gemini (Antigravity CLI" below.
 
+**Grok and OpenCode:** with Sno Station support for your agent, arm from the conversation's
+shell and skip the `Monitor` calls. Run `setsid nohup sno heartbeat … >/dev/null 2>&1 & sleep 3`
+with the same heartbeat flags shown below. The new process session survives the shell command
+and the redirect lets the shell return. The short sleep gives heartbeat time to identify the
+conversation before the shell exits. Grok delivers into its tmux pane, or resumes the session
+in headless mode. Arm a headless Grok run as its last action and allow at least three minutes
+between turns so the first delivery does not compete with the active run. OpenCode delivers
+to the session identified by `OPENCODE_SESSION_ID` through its service. Use the same service
+as the window or run that armed it. Report each tick you receive.
+
 Use the `sno heartbeat` command installed by `sno setup`. This skill supplies
 instructions, not a program copy. If the command names a missing prerequisite, install
 that tool and retry. On macOS install Homebrew `coreutils` (GNU `timeout`, `tail` and `mv`) and
@@ -28,7 +38,7 @@ and `flock` when required. Windows requires WSL.
 [The bundled command contract](references/heartbeat-contract.json) pins the public syntax
 checked by this skill's offline self-test. Use `sno heartbeat --help` for the installed program.
 
-Before arming, verify that this harness provides both background execution and a
+For agents without built-in delivery described here, verify before arming that the harness provides both background execution and a
 persistent reader that delivers new output into the agent's conversation. If either is
 unsupported or unverified, skip this skill and name the missing capability. The examples
 below require those tools and use Claude Code's `Bash` and `Monitor` tool names; other harnesses use
@@ -219,7 +229,7 @@ succeeding, which is the failure that lets an agent report a run that never fini
 
 ## Starting and stopping
 
-**Use `run_in_background`, not a trailing `&`.** A foreground call ends when the tool call
+**Use the agent-specific background command above, or `run_in_background` for the examples below.** A foreground call ends when the tool call
 returns, and the heartbeat can go with it — a wake-up that dies at birth is the exact failure
 this exists to prevent.
 

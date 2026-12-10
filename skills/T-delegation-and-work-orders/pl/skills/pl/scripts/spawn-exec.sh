@@ -3,7 +3,7 @@
 # for a PL to start an executor).
 #
 # Needs: Linux, tmux, systemd user session (systemd-run, systemctl --user), flock, jq,
-# git, the `sno` CLI, and the chosen runtime CLI (codex, claude, hermes, openclaw, cursor-agent, or agy or gemini).
+# git, the `sno` CLI, and the chosen runtime CLI (codex, claude, hermes, openclaw, cursor-agent, agy or gemini, grok, or opencode).
 #
 # A separate systemd service enforces the wall budget T: SIGTERM at T, then SIGKILL at
 # 1.5T. A relaunch needs a fresh spawn; a relaunch after the wall needs the owner
@@ -16,15 +16,15 @@
 #                 --addr <executor Reach address> [--lane <name>]
 #                 [--fence <file>] [--callsign <name>] [--kind executor]
 #                 [--resume <session-id>] [--log <path>]
-#                 [--runtime codex|claude|hermes|openclaw|cursor|gemini] [--window]
+#                 [--runtime codex|claude|hermes|openclaw|cursor|gemini|grok|opencode] [--window]
 #   spawn-exec.sh -h|--help
 #
 # Required: --journey, --repo, --budget-h, --dispatch, --addr.
 # Values: --class closure|build|operate (default build);
-#         --runtime codex|claude|hermes|openclaw|cursor|gemini (default codex; pass --runtime claude
+#         --runtime codex|claude|hermes|openclaw|cursor|gemini|grok|opencode (default codex; pass --runtime claude
 #         when the executor should be a Claude session). hermes (the Hermes Agent CLI), openclaw
 #         (the OpenClaw CLI), cursor (the Cursor CLI, cursor-agent) and gemini (Antigravity CLI agy
-#         when installed, else Gemini CLI gemini) are further supported agent CLIs; they cannot
+#         when installed, else Gemini CLI gemini), grok and opencode are also supported; they cannot
 #         resume a session.
 # --resume <session-id> relaunches an existing codex or claude session; other runtimes refuse it.
 # --window is accepted and ignored: tmux is the only seat channel.
@@ -91,7 +91,7 @@ done
   echo "spawn-exec: need --journey --repo --budget-h --dispatch" >&2; exit 2; }
 # An executor that cannot be talked to, woken, or tracked is not started: a missing or
 # malformed address is refused before the runtime starts.
-case "$runtime" in codex|claude|hermes|openclaw|cursor|gemini) : ;; *) echo "spawn-exec: unsupported runtime: $runtime" >&2; exit 2 ;; esac
+case "$runtime" in codex|claude|hermes|openclaw|cursor|gemini|grok|opencode) : ;; *) echo "spawn-exec: unsupported runtime: $runtime" >&2; exit 2 ;; esac
 if [ -n "$resume" ]; then
   case "$runtime" in codex|claude) : ;; *)
     echo "spawn-exec: --resume is not supported for runtime $runtime (only codex and claude sessions can be resumed); nothing was started" >&2; exit 2 ;; esac
@@ -526,6 +526,12 @@ write_startup_receipt() {
 EOF
   # The executor registers its Reach seat before it starts working; a failed registration
   # is a failed spawn rather than an executor nobody can reach.
+  case "$runtime" in
+    grok) printf 'SNO_REACH_HARNESS=grok ' ;;
+    opencode)
+      opencode_session="ses_$(tr -d '-' </proc/sys/kernel/random/uuid)"
+      printf 'SNO_REACH_HARNESS=opencode OPENCODE_SESSION_ID=%q ' "$opencode_session" ;;
+  esac
   printf "sno reach register --as %q --channel tmux --handle \"\$(tmux display-message -p '#{pane_id}')\"\n" "$addr"
   printf 'register_rc=$?\n'
   printf 'if [ "$register_rc" -ne 0 ]; then\n'
@@ -545,6 +551,10 @@ EOF
     hermes) printf '  hermes chat --yolo --query \\\n' ;;
     openclaw) printf '  openclaw tui --message \\\n' ;;
     cursor) printf '  cursor-agent --force --trust \\\n' ;;   # --trust: a fresh checkout's trust question would hold the seat
+    grok) printf '  grok --trust --always-approve \\
+' ;;
+    opencode) printf '  opencode --auto --session %q --prompt \\
+' "$opencode_session" ;;
     gemini)   # trusting the checkout skips the trust question that would hold the seat
       if [ "$runtime_cmd" = agy ]; then
         printf '  agy --dangerously-skip-permissions --settings %q -i \\\n' "$(jq -cn --arg dir "$repo" '{trustedWorkspaces: [$dir]}')"
@@ -555,7 +565,11 @@ EOF
   # No pipe: an interactive terminal program dies when its stdout becomes a pipe
   # (`codex ... | tee log` ends the session). The transcript is captured by tapping the
   # pane from outside instead (tmux pipe-pane, set at launch).
-  printf '  "$(cat %q)"\n' "$log.dispatch"
+  if [ "$runtime" = opencode ]; then
+    printf '  %q\n' "Read the dispatch at \`${log}.dispatch\` and follow its instructions. Start this dispatch."
+  else
+    printf '  "$(cat %q)"\n' "$log.dispatch"
+  fi
   printf 'ec=$?\necho\n'
   # Completion is an ARTIFACT, not an exit code. An interactive session returns to a
   # prompt rather than exiting, so the number below cannot mean what it meant before; the
@@ -661,6 +675,18 @@ if ! tmux has-session -t "$callsign" 2>/dev/null ||
       "$seat_dir/reachable.json" >/dev/null 2>&1; then
   echo "spawn-exec: executor '$callsign' registered without exact live-pane reachability; refusing startup" >&2
   exit 7
+fi
+if [ "$runtime" = opencode ]; then
+  # The OpenCode window's --prompt fills the composer without submitting it.
+  prompt_deadline=$(( SECONDS + 15 ))
+  until timeout 2 tmux capture-pane -pt "$exec_pane" | grep -F 'Start this dispatch.' >/dev/null; do
+    if [ "$SECONDS" -ge "$prompt_deadline" ]; then
+      echo "spawn-exec: OpenCode window did not show the startup prompt" >&2
+      exit 7
+    fi
+    sleep 0.2
+  done
+  timeout 3 tmux send-keys -t "$exec_pane" Enter
 fi
 runtime_scope=""
 runtime_scope_deadline=$(( SECONDS + 5 ))

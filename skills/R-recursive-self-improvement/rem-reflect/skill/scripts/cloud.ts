@@ -105,7 +105,7 @@ export function buildCloudBatch(store: string, config: Config, runId: string, re
   retained = retained.filter(trace => !written.has(traceKey(trace)));
   const selectedSessions = new Set(retained.map(trace => trace.session_id));
   const ledger = readLedger(store);
-  const halves = (['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'] as const).map(harness => ({
+  const halves = (['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini', 'grok', 'opencode'] as const).map(harness => ({
     harness,
     sessions: retained.filter(trace => trace.agent_id === harness).map(trace => {
       const label = labels.get(traceKey(trace));
@@ -272,7 +272,7 @@ export function applyCloudResponse(store: string, config: Config, response: Clou
   catch (error) { appendFileSync(runLog, `trigger match: traces not read: ${String(error)}; lessons land without one\n`); }
   const cited = (id: unknown): Trace | undefined => typeof id === 'string' && citedIds.has(id) ? citedTraces.get(id) : undefined;
   for (const half of response.halves) {
-    if (!isObject(half) || !['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(String(half.harness))
+    if (!isObject(half) || !['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini', 'grok', 'opencode'].includes(String(half.harness))
       || !Array.isArray(half.pages) || !Array.isArray(half.lessons) || !Array.isArray(half.proposals)
       || !Array.isArray(half.read_judgments)) {
       throw new Error('cloud batch: invalid half');

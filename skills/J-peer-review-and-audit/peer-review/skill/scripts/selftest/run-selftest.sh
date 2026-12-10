@@ -68,7 +68,10 @@ mkdir -p "$ROOT/obsbin"
 cat > "$ROOT/obsbin/sno" <<'OBS'
 #!/usr/bin/env bash
 if [[ "${1:-}" == subscription-quota-check ]]; then
-    if [[ "${REVIEW_REVIEWER:-}" == cursor ]]; then
+    if [[ -n "${PICK_CAPTURE:-}" ]]; then printf '%s\n' "$*" > "$PICK_CAPTURE"; fi
+    if [[ -n "${STUB_REVIEW_PICK:-}" ]]; then
+        printf '%s\n' "$STUB_REVIEW_PICK"
+    elif [[ "${REVIEW_REVIEWER:-}" == cursor ]]; then
         printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"cursor","provider":"openai","vendor":"openai"}]}'
     elif [[ "${REVIEW_REVIEWER:-}" == gemini ]]; then
         printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"gemini","vendor":"google"}]}'
@@ -412,6 +415,99 @@ STUB
     grep -q 'export const a = 1;' "$GEMINI_CAPTURE.stdin"
 }
 check "without agy, Gemini CLI reviews from a throwaway home with the login (incl. an API key in .env) and no hooks" case_gemini_cli_reviewer
+
+# ---- Grok and OpenCode commands are replaced only at the CLI boundary -------
+case_grok_reviewer() {
+    local home="$ROOT/grok-home-$1" report="$ROOT/grok-review-$1.md"
+    mkdir -p "$home/.grok" "$home/.claude"
+    printf '{}\n' > "$home/.grok/auth.json"
+    if [[ "$1" == with-config ]]; then
+        printf 'auto_update = false\n' > "$home/.grok/config.toml"
+    fi
+    touch "$home/.claude/settings.json"
+    cat > "$ROOT/bin/grok" <<'STUB'
+#!/usr/bin/env bash
+[[ "$HOME" != "$TEST_HOME" && -f "$HOME/.grok/auth.json" && ! -e "$HOME/.claude" ]] || exit 11
+if [[ "$CONFIG_CASE" == with-config ]]; then
+    [[ "$(cat "$HOME/.grok/config.toml")" == 'auto_update = false' ]] || exit 11
+else
+    [[ ! -e "$HOME/.grok/config.toml" ]] || exit 11
+fi
+[[ "$1" == --prompt-file && "$3 $4 $5 $6 $7 $8 $9" == '--output-format json --permission-mode plan --no-memory --model grok-fixture' ]] || exit 12
+grep -q '^\[sno-oneshot\]' "$2" || exit 13
+printf '%s\n' '{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-grok","sessionId":"grok-1","modelUsage":{"grok-fixture":{}}}'
+STUB
+    chmod +x "$ROOT/bin/grok"
+    HOME="$home" GROK_HOME="$home/.grok" TEST_HOME="$home" CONFIG_CASE="$1" \
+        REVIEW_REVIEWER=grok REVIEW_OUTPUT_FILE="$report" \
+        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"grok","provider":"xai","model":"grok-fixture","vendor":"xai"}]}' \
+        run_review "$TARGET" && grep -q 'review-from-grok' "$report"
+}
+check 'Grok reviews from an isolated home with its tied model' case_grok_reviewer with-config
+check 'Grok reviews when its config file is absent' case_grok_reviewer without-config
+
+case_opencode_reviewer() {
+    local home="$ROOT/opencode-home-$1" data="$ROOT/opencode-data-$1" rc=0
+    mkdir -p "$home" "$data/opencode"
+    sqlite3 "$data/opencode/opencode.db" 'CREATE TABLE credential (value TEXT); INSERT INTO credential VALUES ("fixture-login");'
+    cat > "$ROOT/bin/opencode" <<'STUB'
+#!/usr/bin/env bash
+[[ "$XDG_DATA_HOME" == "$TEST_DATA" && -z "${OPENCODE_SESSION_ID:-}" ]] || exit 11
+if [[ "$*" == 'run --standalone --format json -m openai/judge-1 --agent sno-review' ]]; then
+    [[ "$HOME" == "$TMPDIR/"* && "${OPENCODE_CONFIG_DIR:-$XDG_CONFIG_HOME/opencode}" == "$HOME/.config/opencode" ]] || exit 17
+    [[ -z "$(find . -mindepth 1 -print -quit)" ]] || exit 16
+    [[ "$(sqlite3 "$XDG_DATA_HOME/opencode/opencode.db" 'SELECT value FROM credential;')" == fixture-login ]] || exit 12
+    jq -e '.agents["sno-review"].permissions[0] == {action:"*",resource:"*",effect:"deny"}' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 13
+    grep -q '^\[sno-oneshot\]' || exit 14
+    printf '%s\n' '{"type":"text","sessionID":"ses_review","part":{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-opencode"}}'
+elif [[ "$*" == 'api --standalone GET /api/session/ses_review/message' ]]; then
+    printf '{"data":[{"type":"assistant","model":{"id":"judge-1","providerID":"%s"}}]}\n' "$ANSWER_PROVIDER"
+else
+    exit 15
+fi
+STUB
+    chmod +x "$ROOT/bin/opencode"
+    HOME="$home" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_CONFIG_DIR="$home/.config/opencode" \
+        OPENCODE_SESSION_ID=ses_caller ANSWER_PROVIDER="$1" \
+        REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$ROOT/opencode-$1.md" \
+        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"openai","model":"judge-1","vendor":"openai"}]}' \
+        run_review "$TARGET" || rc=$?
+    if [[ "$1" == openai ]]; then
+        [[ "$rc" == 0 ]] && grep -q 'review-from-opencode' "$ROOT/opencode-openai.md"
+    else
+        [[ "$rc" == 2 && ! -s "$ROOT/opencode-anthropic.md" ]] && has 'same-vendor-answer'
+    fi
+}
+check 'OpenCode reviews with a private standalone run and reads the answering provider' case_opencode_reviewer openai
+check 'OpenCode answer from the author vendor is rejected' case_opencode_reviewer anthropic
+
+case_new_callers() {
+    local caller="$1" capture="$ROOT/$1-pick" report="$ROOT/$1-caller.md"
+    local args=(-u REVIEW_CALLER -u SNO_REACH_ADDR -u REVIEW_REVIEWER -u GROK_AGENT
+        -u GROK_SESSION_ID -u OPENCODE_SESSION_ID)
+    mkdir -p "$ROOT/agent-process"
+    printf '#!/bin/bash\n"$@"\n' > "$ROOT/agent-process/$caller"
+    chmod +x "$ROOT/agent-process/$caller"
+    if [[ "$caller" == grok ]]; then
+        args+=(GROK_AGENT=1 GROK_SESSION_ID=grok-1 CURSOR_AGENT=1)
+    else
+        args+=(OPENCODE_SESSION_ID=ses_caller REVIEW_AUTHOR_MODEL=anthropic/claude-sonnet)
+    fi
+    env "${args[@]}" PICK_CAPTURE="$capture" STATS_FILE="$ROOT/$1-caller.jsonl" \
+        REVIEW_OUTPUT_FILE="$report" MAX_RETRIES=0 POLL_SECS=1 \
+        "$ROOT/agent-process/$caller" bash "$REVIEW" "$TARGET" >/dev/null 2>"$ROOT/$1-caller.err" || {
+        cat "$ROOT/$1-caller.err" >&2
+        return 1
+    }
+    if [[ "$caller" == grok ]]; then
+        [[ "$(cat "$capture")" == 'subscription-quota-check --pick review --from grok --json' ]] || return 1
+    else
+        [[ "$(cat "$capture")" == 'subscription-quota-check --pick review --from opencode --model anthropic/claude-sonnet --json' ]] || return 1
+    fi
+    grep -q 'stub finding' "$report"
+}
+check 'Grok caller is distinct from Cursor despite the marker Grok supplies' case_new_callers grok
+check 'OpenCode caller passes the model provider for reviewer selection' case_new_callers opencode
 
 # ---- 2. empty response is recorded, and named as empty ---------------------
 case_empty() {

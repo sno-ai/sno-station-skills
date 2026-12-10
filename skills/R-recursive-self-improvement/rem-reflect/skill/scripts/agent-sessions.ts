@@ -8,7 +8,7 @@ import type { ParsedLine, ParsedSession } from './harvest.ts';
 
 export interface AgentSession {
   path: string;
-  harness: 'hermes' | 'openclaw';
+  harness: 'hermes' | 'openclaw' | 'opencode';
   mtime: number;
   read(): ParsedSession;
 }
@@ -146,4 +146,62 @@ export function openclawSessions(config: Config, floor: number, quiet: number, l
         harness: 'openclaw' as const, mtime: session.updatedAt, read: () => openclawExport(key, id, env) }];
     });
   } catch (error) { log.push(`openclaw sessions list failed: ${String(error)}; sessions skipped`); return []; }
+}
+
+// OpenCode's service writes messages and parts separately in SQLite. Read one consistent snapshot.
+export function opencodeSessions(config: Config, floor: number, quiet: number, log: string[]): AgentSession[] {
+  const database = join(config.opencode_root, 'opencode.db');
+  if (!existsSync(database)) return [];
+  try {
+    const output = execFileSync('python3', ['-c', `
+import json, pathlib, sqlite3, sys
+db = sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', uri=True)
+db.row_factory = sqlite3.Row
+db.execute('BEGIN')
+for session in db.execute("""SELECT s.id, s.directory, MAX(m.time_updated) AS mtime
+    FROM session_v2 s JOIN session_message m ON m.session_id = s.id
+    GROUP BY s.id HAVING mtime BETWEEN ? AND ?""", (int(sys.argv[2]), int(sys.argv[3]))):
+    messages = []
+    for row in db.execute("""SELECT id, type, time_created, data FROM session_message
+        WHERE session_id = ? AND type IN ('user','assistant') ORDER BY seq""", (session['id'],)):
+        if row['type'] == 'user':
+            content = [{'type': 'text', 'text': json.loads(row['data']).get('text', '')}]
+            if not messages and content[0]['text'].startswith('[sno-oneshot]'):
+                break
+        else:
+            content = [json.loads(p['data']) | {'type': p['type']} for p in db.execute(
+                'SELECT type, data FROM session_part WHERE session_id = ? AND message_id = ? ORDER BY ordinal',
+                (session['id'], row['id']))]
+        messages.append(dict(role=row['type'], timestamp=row['time_created'], content=content))
+    else:
+        if messages:
+            print(json.dumps(dict(session) | {'messages': messages}))
+db.close()
+`, database, String(floor), String(quiet)], { encoding: 'utf8', timeout: 90_000, maxBuffer: 64 * 1024 * 1024 });
+    return output.split('\n').filter(Boolean).map(line => {
+      const session: unknown = JSON.parse(line);
+      if (!isObject(session) || typeof session.id !== 'string' || typeof session.mtime !== 'number'
+        || !Array.isArray(session.messages)) throw new Error('invalid database session');
+      const { id, directory, mtime } = session;
+      const messages = session.messages.filter(isObject).map(message => messageRecord({
+        ...message, content: Array.isArray(message.content) ? message.content.filter(isObject).flatMap(opencodeBlocks) : [],
+      }, typeof message.timestamp === 'number' ? new Date(message.timestamp).toISOString() : undefined));
+      return { path: join(database, `${encodeURIComponent(id)}.jsonl`), harness: 'opencode', mtime,
+        read: () => sessionLines(id, typeof directory === 'string' ? directory : '', messages) };
+    });
+  } catch (error) { log.push(`opencode database ${database} read failed: ${String(error)}; sessions skipped`); return []; }
+}
+
+function opencodeBlocks(block: Record<string, unknown>): Record<string, unknown>[] {
+  if (block.type !== 'tool') return [block];
+  const state = isObject(block.state) ? block.state : {};
+  const call = { type: 'tool_use', id: block.id, name: block.name, input: state.input };
+  if (state.status === 'completed' || state.status === 'error') {
+    const text = Array.isArray(state.content) ? state.content.filter(isObject)
+      .flatMap(part => part.type === 'text' && typeof part.text === 'string' ? [part.text] : []).join('\n') : '';
+    const error = isObject(state.error) ? state.error.message : state.error;
+    return [call, { type: 'tool_result', tool_use_id: block.id,
+      content: text || error, is_error: state.status === 'error' }];
+  }
+  return [call];
 }

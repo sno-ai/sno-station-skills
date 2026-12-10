@@ -13,7 +13,9 @@ export function lessonProject(appliesTo: unknown, config: Config): string | unde
 export function observe(eventType: string, fields: Record<string, string | number | boolean>,
   logPath: string = join(storePath(), reflectionFiles.runLog)): void {
   try {
-    const agent = process.env.CURSOR_AGENT !== undefined ? 'cursor'
+    const agent = process.env.GROK_SESSION_ID ? 'grok'
+      : process.env.OPENCODE_SESSION_ID ? 'opencode'
+      : process.env.CURSOR_AGENT !== undefined ? 'cursor'
       : process.env.ANTIGRAVITY_AGENT !== undefined || process.env.GEMINI_CLI !== undefined ? 'gemini' : process.env.CLAUDECODE !== undefined ? 'claude-code' : 'codex';
     execFileSync('sno', ['observe', 'append', eventType, `--agent=${agent}`,
       ...Object.entries(fields).map(([key, value]) => `--${key}=${value}`)], { stdio: 'ignore' });

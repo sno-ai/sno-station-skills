@@ -19,11 +19,10 @@
 #   XDG_CONFIG_HOME    — settings root (default: $HOME/.config); sno/models.toml
 #                        selects role reviewer (Codex) or reviewer_claude (Claude).
 #                        Unset/empty role: no model flag.
-#   REVIEW_CALLER      — claude-code | codex | hermes | openclaw | cursor | gemini.
+#   REVIEW_CALLER      — claude-code | codex | hermes | openclaw | cursor | gemini | grok | opencode.
 #                        Otherwise detect seat, ancestors, then session markers.
 #   REVIEW_AUTHOR_MODEL — current model for a multi-vendor caller without a seat.
-#   REVIEW_REVIEWER    — cursor | gemini: explicitly select an isolated Cursor or
-#                        Gemini reviewer.
+#   REVIEW_REVIEWER    — cursor | gemini | grok | opencode: explicitly select a reviewer.
 #   REVIEW_AUTHOR      — the harness that wrote the work under
 #                        review (default: REVIEW_CALLER). Only labels the uploaded
 #                        review.run event; it never changes the reviewer choice.
@@ -124,7 +123,8 @@ agent_from_command() {
     for word in "${words[@]}"; do
         case "${word##*/}" in
             claude) printf claude-code; return ;;
-            codex|hermes|openclaw) printf '%s' "${word##*/}"; return ;;
+            codex|hermes|openclaw|grok|opencode) printf '%s' "${word##*/}"; return ;;
+            opencode-pty) printf opencode; return ;;
             openclaw-tui) printf openclaw; return ;;
             cursor-agent) printf cursor; return ;;
             agy|gemini) printf gemini; return ;;
@@ -135,7 +135,7 @@ agent_from_command() {
 
 REVIEW_CALLER="${REVIEW_CALLER:-}"
 # A Cursor started from another agent's shell inherits that agent's ancestors and markers.
-if [[ -z "$REVIEW_CALLER" && -n "${CURSOR_AGENT:-}" ]]; then
+if [[ -z "$REVIEW_CALLER" && -n "${CURSOR_AGENT:-}" && -z "${GROK_AGENT:-}${GROK_SESSION_ID:-}${OPENCODE_SESSION_ID:-}" ]]; then
     REVIEW_CALLER=cursor
 fi
 if [[ -z "$REVIEW_CALLER" && -n "${SNO_REACH_ADDR:-}" ]]; then
@@ -161,18 +161,20 @@ if [[ -z "$REVIEW_CALLER" ]]; then
     done
 fi
 if [[ -z "$REVIEW_CALLER" ]]; then
-    if [[ -n "${CODEX_THREAD_ID:-}" ]]; then REVIEW_CALLER=codex
+    if [[ -n "${GROK_AGENT:-}${GROK_SESSION_ID:-}" ]]; then REVIEW_CALLER=grok
+    elif [[ -n "${OPENCODE_SESSION_ID:-}" ]]; then REVIEW_CALLER=opencode
+    elif [[ -n "${CODEX_THREAD_ID:-}" ]]; then REVIEW_CALLER=codex
     elif [[ -n "${CLAUDECODE:-}" ]]; then REVIEW_CALLER=claude-code
     else REVIEW_CALLER=claude-code
     fi
 fi
 case "$REVIEW_CALLER" in
-    claude-code|codex|hermes|openclaw|cursor|gemini) : ;;
-    *) echo "error: REVIEW_CALLER must be claude-code, codex, hermes, openclaw, cursor or gemini" >&2; exit 5 ;;
+    claude-code|codex|hermes|openclaw|cursor|gemini|grok|opencode) : ;;
+    *) echo "error: REVIEW_CALLER must be claude-code, codex, hermes, openclaw, cursor, gemini, grok or opencode" >&2; exit 5 ;;
 esac
 case "${REVIEW_REVIEWER:-}" in
-    ''|cursor|gemini) : ;;
-    *) echo "error: REVIEW_REVIEWER must be cursor, gemini or unset" >&2; exit 5 ;;
+    ''|cursor|gemini|grok|opencode) : ;;
+    *) echo "error: REVIEW_REVIEWER must be cursor, gemini, grok, opencode or unset" >&2; exit 5 ;;
 esac
 REVIEW_AUTHOR="${REVIEW_AUTHOR:-$REVIEW_CALLER}"
 REVIEWER="" REVIEWER_MODEL="" REVIEWER_PROVIDER="" REVIEWER_VENDOR="" REVIEWER_SESSION=""
@@ -648,6 +650,7 @@ normalize_vendor() {
         openai|openai-codex|codex|chatgpt) printf openai ;;
         anthropic|claude) printf anthropic ;;
         google|gemini) printf google ;;
+        xai|grok) printf xai ;;
         local:*) printf '%s' "$1" ;;
         local*) printf 'local:%s' "$1" ;;
         *) printf '%s' "$1" ;;
@@ -669,7 +672,7 @@ if [[ -n "${SNO_REACH_ADDR:-}" ]]; then
     PICK_ARGS+=(--seat "$SNO_REACH_ADDR")
 elif [[ -n "${REVIEW_AUTHOR_MODEL:-}" ]]; then
     PICK_ARGS+=(--model "$REVIEW_AUTHOR_MODEL")
-elif [[ "$REVIEW_CALLER" != claude-code && "$REVIEW_CALLER" != codex && "$REVIEW_CALLER" != gemini ]]; then
+elif [[ "$REVIEW_CALLER" != claude-code && "$REVIEW_CALLER" != codex && "$REVIEW_CALLER" != gemini && "$REVIEW_CALLER" != grok ]]; then
     log "error: author's model is unknown for $REVIEW_CALLER; set REVIEW_AUTHOR_MODEL or use a Reach seat; no review runs"
     record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
     exit 2
@@ -692,8 +695,10 @@ case "$REVIEW_CALLER" in
     claude-code) AUTHOR_VENDOR=anthropic ;;
     codex) AUTHOR_VENDOR=openai ;;
     gemini) AUTHOR_VENDOR=google ;;
+    grok) AUTHOR_VENDOR=xai ;;
     *) AUTHOR_VENDOR=$(jq -r '.from.vendor // empty' <<< "$PICK_JSON") ;;
 esac
+AUTHOR_VENDOR=$(normalize_vendor "$AUTHOR_VENDOR")
 if [[ -z "$AUTHOR_VENDOR" ]]; then
     log "error: author's model is unknown for $REVIEW_CALLER; no review runs"
     record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
@@ -773,7 +778,8 @@ if ! claim_slot; then
     record_refused no_slot "all ${MAX_PARALLEL} concurrency slots held"
     exit 9
 fi
-trap release_slot EXIT
+reviewer_tmp=""
+trap 'release_slot; [[ -z "$reviewer_tmp" ]] || rm -rf -- "$reviewer_tmp"' EXIT
 
 # From here on a codex process may actually be dispatched, so the run becomes
 # something that has to be accounted for. Written after the slot is claimed:
@@ -830,6 +836,14 @@ activity_size() {
     printf '%s' "$total"
 }
 
+# Run and query the answer with the same OpenCode data directory and isolated config.
+run_opencode_review() {
+    local model="$1" stdout_file="$2" session
+    opencode run --standalone --format json -m "$model" --agent sno-review > "$stdout_file" || return
+    session=$(jq -ser 'map(select(.type == "text")) | last | .sessionID | strings' "$stdout_file") || return
+    opencode api --standalone GET "/api/session/$session/message" > "$reviewer_tmp/answer.json"
+}
+
 # run_reviewer_once PROMPT_FILE STDOUT_FILE STDERR_FILE OUTPUT_LAST_MSG_FILE
 # Runs one reviewer attempt with a liveness watchdog on all output growth plus a
 # hard overall timeout. Returns the CLI's exit status, or 124 if the watchdog
@@ -869,6 +883,7 @@ run_reviewer_once() {
 
     log "[run-adversarial-review] caller=$REVIEW_CALLER reviewer=$REVIEWER model=$REVIEWER_MODEL provider=$REVIEWER_PROVIDER"
     REVIEWER_SESSION=""
+    REVIEWER_ANSWER_PROVIDER=""
     # env -u: the reviewer starts a new session and never inherits the caller's.
     if [[ "$REVIEWER" == claude-code ]]; then
         env -u CLAUDECODE -u CODEX_THREAD_ID claude "${claude_args[@]}" \
@@ -923,6 +938,32 @@ run_reviewer_once() {
                 GEMINI_CLI_HOME="$gemini_tmp/home" gemini -p ' ' -o json --skip-trust --approval-mode plan ) \
                 < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
         fi
+    elif [[ "$REVIEWER" == grok || "$REVIEWER" == opencode ]]; then
+        reviewer_tmp=$(mktemp -d) || return 1
+        local source_grok="${GROK_HOME:-$HOME/.grok}"
+        local home="$reviewer_tmp/home" source_data="${XDG_DATA_HOME:-$HOME/.local/share}"
+        mkdir -p -- "$reviewer_tmp/cwd" "$home" || return 1
+        (
+            cd -- "$reviewer_tmp/cwd" || exit 1
+            unset CLAUDECODE CODEX_THREAD_ID CURSOR_AGENT CURSOR_CONVERSATION_ID SNO_REACH_ADDR \
+                GROK_AGENT GROK_SESSION_ID GROK_AGENT_HOST_RUN_KIND OPENCODE OPENCODE_SESSION_ID \
+                OPENCODE_CONFIG OPENCODE_CONFIG_DIR OPENCODE_CLI_CONFIG_CONTENT OPENCODE_DB
+            export HOME="$home" GROK_HOME="$home/.grok" XDG_CONFIG_HOME="$home/.config" \
+                XDG_DATA_HOME="$home/.local/share" XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" \
+                SNO_MEMORY_CHILD=1
+            if [[ "$REVIEWER" == grok ]]; then
+                mkdir -p -- "$GROK_HOME"
+                cp -- "$source_grok/auth.json" "$GROK_HOME/" || exit 1
+                if [[ -f "$source_grok/config.toml" ]]; then
+                    cp -- "$source_grok/config.toml" "$GROK_HOME/" ||
+                        log "[run-adversarial-review] could not copy Grok config.toml; continuing with defaults"
+                fi
+                exec grok --prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory --model "$REVIEWER_MODEL"
+            fi
+            export XDG_DATA_HOME="$source_data"
+            export OPENCODE_CONFIG_CONTENT='{"agents":{"sno-review":{"mode":"primary","permissions":[{"action":"*","resource":"*","effect":"deny"}]}}}'
+            run_opencode_review "$REVIEWER_MODEL" "$stdout_file"
+        ) < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
     elif [[ "$REVIEWER" == codex ]]; then
         env -u CLAUDECODE -u CODEX_THREAD_ID codex "${codex_args[@]}" \
             < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
@@ -961,6 +1002,7 @@ run_reviewer_once() {
             kill_tree "$ACTIVE_PID"
             wait "$ACTIVE_PID" 2>/dev/null
             ACTIVE_PID=""
+            [[ -z "$reviewer_tmp" ]] || { rm -rf -- "$reviewer_tmp"; reviewer_tmp=""; }
             return 124
         fi
         if (( quiet >= STALL_SECS )); then
@@ -968,6 +1010,7 @@ run_reviewer_once() {
             kill_tree "$ACTIVE_PID"
             wait "$ACTIVE_PID" 2>/dev/null
             ACTIVE_PID=""
+            [[ -z "$reviewer_tmp" ]] || { rm -rf -- "$reviewer_tmp"; reviewer_tmp=""; }
             return 124
         fi
     done
@@ -1002,6 +1045,25 @@ run_reviewer_once() {
         elif [[ "$status" -eq 0 ]]; then
             jq -er '.response | strings' "$stdout_file" > "$last_msg_file" || status=1
         fi
+    fi
+    if [[ -n "$reviewer_tmp" ]]; then
+        if [[ "$status" -eq 0 && "$REVIEWER" == grok ]]; then
+            REVIEWER_SESSION=$(jq -r '.sessionId // empty' "$stdout_file")
+            REVIEWER_MODEL=$(jq -r '(.modelUsage // {}) | keys | join(",")' "$stdout_file")
+            if jq -e '(.modelUsage // {} | keys) | length > 0 and all(startswith("grok-"))' "$stdout_file" >/dev/null; then
+                REVIEWER_ANSWER_PROVIDER=xai
+            fi
+            jq -er '.text | strings' "$stdout_file" > "$last_msg_file" || status=1
+        elif [[ "$status" -eq 0 ]]; then
+            REVIEWER_SESSION=$(jq -sr 'map(select(.type == "text")) | last | .sessionID // empty' "$stdout_file")
+            local answer
+            answer=$(jq -ec 'first(.data[] | select(.type == "assistant") | .model | select(.id != null))' "$reviewer_tmp/answer.json") || status=1
+            REVIEWER_ANSWER_PROVIDER=$(jq -r '.providerID // empty' <<< "$answer")
+            REVIEWER_MODEL=$(jq -r '.id // empty' <<< "$answer")
+            jq -ser 'map(select(.type == "text") | .part.text) | join("")' "$stdout_file" > "$last_msg_file" || status=1
+        fi
+        rm -rf -- "$reviewer_tmp"
+        reviewer_tmp=""
     fi
     return "$status"
 }
@@ -1056,15 +1118,26 @@ run_with_candidates() {
             cursor) [[ "${REVIEW_REVIEWER:-}" == cursor ]] || { log "[run-adversarial-review] skipped agent=cursor model=$REVIEWER_MODEL reason=cursor-not-isolated"; continue; } ;;
             gemini) [[ "${REVIEW_REVIEWER:-}" == gemini ]] || { log "[run-adversarial-review] skipped agent=gemini model=$REVIEWER_MODEL reason=gemini-not-selected"; continue; }
                 REVIEWER_VENDOR=google ;;
+            grok) REVIEWER_VENDOR=xai ;;
+            opencode)
+                if [[ "$REVIEWER_MODEL" != */* ]]; then
+                    REVIEWER_MODEL="$REVIEWER_PROVIDER/$REVIEWER_MODEL"
+                fi
+                REVIEWER_VENDOR=$(normalize_vendor "${REVIEWER_MODEL%%/*}") ;;
             *) log "[run-adversarial-review] skipped agent=$REVIEWER model=$REVIEWER_MODEL reason=unavailable"; continue ;;
         esac
         [[ "$REVIEWER_VENDOR" != "$AUTHOR_VENDOR" ]] || continue
+        if [[ "$REVIEWER" == grok && -z "$REVIEWER_MODEL" || "$REVIEWER" == opencode && "$REVIEWER_MODEL" == /* || "$REVIEWER" == opencode && "$REVIEWER_MODEL" == */ ]]; then
+            log "[run-adversarial-review] skipped agent=$REVIEWER reason=missing-tied-model"
+            continue
+        fi
         if run_with_retries "$@"; then
             provider=$REVIEWER_PROVIDER
             case "$REVIEWER" in
                 codex) provider=openai ;;
                 claude-code) provider=anthropic ;;
                 gemini) provider=google ;;
+                grok|opencode) provider=$REVIEWER_ANSWER_PROVIDER ;;
                 hermes)
                     provider=""
                     [[ -z "$REVIEWER_SESSION" ]] || provider=$(timeout 60 sno rotate-agent-answer-provider \

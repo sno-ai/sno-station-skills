@@ -12,6 +12,8 @@ export interface Config {
   codex_root: string;
   cursor_root: string;
   gemini_root: string;
+  grok_root: string;
+  opencode_root: string;
   project_names: Record<string, string>;
   time_zone: string;
 }
@@ -44,10 +46,10 @@ export const messages = {
   accept <lesson-id> (--all-projects | --this-project)
   reject <proposal-id|lesson-id>
   tbd <proposal-id|lesson-id>
-  recall --agent claude-code|codex|hermes|openclaw [--first-message] [--session <id>] [--cwd <dir>]
+  recall --agent claude-code|codex|hermes|openclaw|grok|opencode [--first-message] [--session <id>] [--cwd <dir>]
   recall --agent cursor|gemini [--first-message]
   recall install
-  lesson <lesson-id> [--session <id>] --agent claude-code|codex|hermes|openclaw|cursor|gemini --cwd <dir>
+  lesson <lesson-id> [--session <id>] --agent claude-code|codex|hermes|openclaw|cursor|gemini|grok|opencode --cwd <dir>
   status
   install-hooks --print`,
 };
@@ -101,6 +103,8 @@ export function defaultConfig(home: string = homedir()): Config {
     codex_root: join(codex_home, 'sessions'),
     cursor_root: join(home, '.cursor', 'projects'),
     gemini_root: join(home, '.gemini'),
+    grok_root: process.env.GROK_HOME ?? join(home, '.grok'),
+    opencode_root: join(process.env.XDG_DATA_HOME ?? join(home, '.local', 'share'), 'opencode'),
     project_names: {},
     time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
@@ -126,10 +130,11 @@ export function validateConfig(value: unknown): Config {
     if (typeof value.cursor_root !== 'string' || !isAbsolute(value.cursor_root)) throw new Error('config.json: cursor_root must be absolute');
     result.cursor_root = value.cursor_root;
   }
-  // Stores written before Gemini support have no gemini_root.
-  if (value.gemini_root !== undefined) {
-    if (typeof value.gemini_root !== 'string' || !isAbsolute(value.gemini_root)) throw new Error('config.json: gemini_root must be absolute');
-    result.gemini_root = value.gemini_root;
+  // Existing published stores predate these agent roots.
+  for (const key of ['gemini_root', 'grok_root', 'opencode_root'] as const) {
+    const field = value[key] ?? result[key];
+    if (typeof field !== 'string' || !isAbsolute(field)) throw new Error(`config.json: ${key} must be absolute`);
+    result[key] = field;
   }
   if (!isObject(value.project_names)) throw new Error('config.json: invalid project_names');
   for (const [directory, name] of Object.entries(value.project_names)) {

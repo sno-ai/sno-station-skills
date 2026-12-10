@@ -36,12 +36,10 @@ set -Eeuo pipefail
 repo='' config_dir="${CLAUDE_CONFIG_DIR:-$HOME}" mode=set
 while (($# > 0)); do
     case "$1" in
-        --repo|--config-dir)
-            (($# >= 2)) || { printf 'exec-trust: %s needs a value\n' "$1" >&2; exit 64; } ;;
-    esac
-    case "$1" in
-        --repo)       repo="${2:-}"; shift 2 ;;
-        --config-dir) config_dir="${2:-}"; shift 2 ;;
+        --repo)       [[ $# -ge 2 ]] || { printf 'exec-trust: %s needs a value\n' "$1" >&2; exit 64; }
+                      repo="${2:-}"; shift 2 ;;
+        --config-dir) [[ $# -ge 2 ]] || { printf 'exec-trust: %s needs a value\n' "$1" >&2; exit 64; }
+                      config_dir="${2:-}"; shift 2 ;;
         --check)      mode=check; shift ;;
         -h|--help)    sed -n '2,/^# exit:/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) printf 'exec-trust: unsupported option: %s\n' "$1" >&2; exit 64 ;;
