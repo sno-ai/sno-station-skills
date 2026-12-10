@@ -69,20 +69,20 @@ usage() {
 }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --journey)  journey="$2"; shift 2 ;;
-    --repo)     repo="$2"; shift 2 ;;
-    --lane)     lane="$2"; shift 2 ;;
-    --budget-h) budget_h="$2"; shift 2 ;;
-    --dispatch) dispatch="$2"; shift 2 ;;
-    --class)    jclass="$2"; shift 2 ;;
-    --fence)    fence="$2"; shift 2 ;;
-    --callsign) callsign="$2"; shift 2 ;;
-    --kind)     kind="$2"; shift 2 ;;
-    --resume)   resume="$2"; shift 2 ;;
-    --log)      log="$2"; shift 2 ;;
-    --runtime)  runtime="$2"; shift 2 ;;
+    --journey)  [ $# -ge 2 ] || { echo "spawn-exec: --journey needs a value" >&2; exit 2; }; journey="$2"; shift 2 ;;
+    --repo)     [ $# -ge 2 ] || { echo "spawn-exec: --repo needs a value" >&2; exit 2; }; repo="$2"; shift 2 ;;
+    --lane)     [ $# -ge 2 ] || { echo "spawn-exec: --lane needs a value" >&2; exit 2; }; lane="$2"; shift 2 ;;
+    --budget-h) [ $# -ge 2 ] || { echo "spawn-exec: --budget-h needs a value" >&2; exit 2; }; budget_h="$2"; shift 2 ;;
+    --dispatch) [ $# -ge 2 ] || { echo "spawn-exec: --dispatch needs a value" >&2; exit 2; }; dispatch="$2"; shift 2 ;;
+    --class)    [ $# -ge 2 ] || { echo "spawn-exec: --class needs a value" >&2; exit 2; }; jclass="$2"; shift 2 ;;
+    --fence)    [ $# -ge 2 ] || { echo "spawn-exec: --fence needs a value" >&2; exit 2; }; fence="$2"; shift 2 ;;
+    --callsign) [ $# -ge 2 ] || { echo "spawn-exec: --callsign needs a value" >&2; exit 2; }; callsign="$2"; shift 2 ;;
+    --kind)     [ $# -ge 2 ] || { echo "spawn-exec: --kind needs a value" >&2; exit 2; }; kind="$2"; shift 2 ;;
+    --resume)   [ $# -ge 2 ] || { echo "spawn-exec: --resume needs a value" >&2; exit 2; }; resume="$2"; shift 2 ;;
+    --log)      [ $# -ge 2 ] || { echo "spawn-exec: --log needs a value" >&2; exit 2; }; log="$2"; shift 2 ;;
+    --runtime)  [ $# -ge 2 ] || { echo "spawn-exec: --runtime needs a value" >&2; exit 2; }; runtime="$2"; shift 2 ;;
     --window)   shift ;;   # accepted and ignored: tmux is the only seat channel
-    --addr)     addr="$2"; shift 2 ;;
+    --addr)     [ $# -ge 2 ] || { echo "spawn-exec: --addr needs a value" >&2; exit 2; }; addr="$2"; shift 2 ;;
     -h|--help)  usage; exit 0 ;;
     *) echo "spawn-exec: unknown arg $1" >&2; exit 2 ;;
   esac
