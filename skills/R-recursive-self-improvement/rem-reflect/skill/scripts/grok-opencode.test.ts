@@ -1,0 +1,109 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { RealBackend } from './backend.ts';
+import { harvest } from './harvest.ts';
+import { loadRenderBudgets, renderTrace } from './render.ts';
+import { emptyState, git } from './store.ts';
+import { appendRows } from './lessons.ts';
+import { DAY, fixtureCheckout, fixtureConfig, makeStore, setMtime, tmp } from './test-helpers.ts';
+
+test('harvest reads Grok and OpenCode conversations and skips internal runs', () => {
+  const grok_root = tmp('grok-home');
+  const opencode_root = tmp('opencode-data');
+  const config = Object.assign(fixtureConfig(), { grok_root, opencode_root });
+  const now = new Date('2026-12-10T12:00:00Z');
+  const at = now.getTime() - DAY;
+  for (const [id, prompt] of [['grok-normal', 'Fix the Grok parser'], ['grok-review', '[sno-oneshot] Review the parser']]) {
+    const path = join(grok_root, 'agent-host', 'projects', 'fixture', 'agent-transcripts', id, id + '.jsonl');
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, [
+      { role: 'user', message: { content: [{ type: 'text', text: '<timestamp>2026-12-09</timestamp>\n<user_query>\n' + prompt + '\n</user_query>' }] } },
+      { role: 'assistant', message: { content: [{ type: 'text', text: 'Grok parser repaired' }] } },
+    ].map(row => JSON.stringify(row)).join('\n') + '\n');
+    setMtime(path, at);
+  }
+  execFileSync('python3', ['-c', `
+import json, sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.executescript("""
+      CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT);
+      CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);
+      CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, data TEXT);
+    """)
+    at = int(sys.argv[2])
+    for session, prompt in [('ses_normal', 'Fix the OpenCode parser'), ('ses_review', '[sno-oneshot] Review the parser')]:
+        db.execute('INSERT INTO session_v2 VALUES (?, ?)', (session, ''))
+        db.execute('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)', (session+'u', session, 'user', 4, at, at, json.dumps({'text': prompt})))
+        db.execute('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)', (session+'a', session, 'assistant', 7, at, at, '{}'))
+        db.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?, ?)', (session+'a', session, 0, 'text', None, '{"text":"OpenCode parser repaired"}'))
+`, join(opencode_root, 'opencode.db'), String(at)]);
+  const { traces } = harvest(tmp('grok-opencode-store'), config, emptyState(), 'u', now);
+  assert.deepEqual(traces.map(trace => [trace.agent_id, trace.session_id]).sort(), [['grok', 'grok-normal'], ['opencode', 'ses_normal']]);
+  const rendered = traces.flatMap(trace => renderTrace(trace, loadRenderBudgets()).records.map(record => record.text)).join('');
+  assert.match(rendered, /user Fix the Grok parser/);
+  assert.match(rendered, /assistant Grok parser repaired/);
+  assert.match(rendered, /user Fix the OpenCode parser/);
+  assert.match(rendered, /assistant OpenCode parser repaired/);
+});
+
+test('the native labelers read marked input in private homes and return the answer text', (t) => {
+  const bin = tmp('grok-opencode-bin');
+  const isolated = tmp('grok-opencode-labelers');
+  const home = tmp('grok-opencode-user');
+  const prior = { HOME: process.env.HOME, PATH: process.env.PATH, GROK_HOME: process.env.GROK_HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME };
+  t.after(() => {
+    for (const [key, value] of Object.entries(prior)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, { HOME: home, GROK_HOME: join(home, '.grok'), XDG_DATA_HOME: join(home, 'data'), PATH: `${bin}:${prior.PATH}` });
+  writeFileSync(join(bin, 'grok'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (process.env.HOME === ${JSON.stringify(home)} || !args.includes('--no-memory')
+    || args[args.indexOf('--permission-mode') + 1] !== 'plan'
+    || !fs.readFileSync(args[args.indexOf('--prompt-file') + 1], 'utf8').startsWith('[sno-oneshot]')) process.exit(3);
+console.log('{"text":"Grok verdict"}');
+`, { mode: 0o700 });
+  writeFileSync(join(bin, 'opencode'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const config = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT);
+if (process.env.HOME === ${JSON.stringify(home)} || !args.includes('--standalone')
+    || args[args.indexOf('-m') + 1] !== 'openai/fixture-model'
+    || config.agents['sno-review'].permissions[0].effect !== 'deny'
+    || !fs.readFileSync(0, 'utf8').startsWith('[sno-oneshot]')) process.exit(3);
+console.log('{"type":"text","part":{"text":"OpenCode verdict"}}');
+`, { mode: 0o700 });
+  const backend = new RealBackend(5_000, { loopHomeBase: isolated });
+  assert.equal(backend.spawn({ cli: 'grok', cwd: home, input: 'Label the session' }).stdout, 'Grok verdict');
+  assert.equal(backend.spawn({ cli: 'opencode', cwd: home, model: 'openai/fixture-model', input: 'Label the session' }).stdout, 'OpenCode verdict');
+});
+
+test('recall and lesson accept both agents and write usage against the right session', () => {
+  const checkout = fixtureCheckout();
+  const store = makeStore(fixtureConfig());
+  appendRows(join(store, 'wiki', 'lessons.jsonl'), [{ lesson_id: 'L-native-agents', status: 'accepted', applies_to: 'general',
+    situation: { task_type: 'fix', trigger: 'broken parser', tools: [] }, advice: 'Read the parser error' }]);
+  git(store, ['add', '--all']);
+  git(store, ['commit', '--quiet', '-m', 'accepted lesson']);
+  const cli = fileURLToPath(new URL('./rem-reflect.ts', import.meta.url));
+  for (const [agent, variable, session] of [['grok', 'GROK_SESSION_ID', 'grok-lesson'], ['opencode', 'OPENCODE_SESSION_ID', 'ses_lesson']]) {
+    const options = { cwd: checkout, encoding: 'utf8' as const, input: '',
+      env: { ...process.env, HOME: tmp('recall-home'), REM_REFLECT_STORE: store, [variable]: session } };
+    const recall = spawnSync(process.execPath, [cli, 'recall', '--agent', agent], options);
+    assert.equal(recall.status, 0, recall.stderr);
+    assert.match(recall.stdout, /L-native-agents.*Read the parser error/);
+    const detail = spawnSync(process.execPath, [cli, 'lesson', 'L-native-agents', '--agent', agent, '--cwd', checkout], options);
+    assert.equal(detail.status, 0, detail.stderr);
+    assert.match(detail.stdout, /Read the parser error/);
+  }
+  const rows = readFileSync(join(store, 'ledger', 'usage.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(rows.filter(row => row.type === 'shown').map(row => [row.agent_id, row.session_id]),
+    [['grok', 'grok-lesson'], ['opencode', 'ses_lesson']]);
+});

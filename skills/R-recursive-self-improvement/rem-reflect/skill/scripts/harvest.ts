@@ -8,7 +8,7 @@ import { atomicWrite } from './store.ts';
 import type { State } from './store.ts';
 import { readCatalogue, resolveSkill } from './catalogue.ts';
 import type { CatalogueEntry } from './catalogue.ts';
-import { hermesSessions, openclawSessions } from './agent-sessions.ts';
+import { hermesSessions, openclawSessions, opencodeSessions } from './agent-sessions.ts';
 import { cursorLines, cursorTranscripts, cursorUserText, recordedProject } from './cursor.ts';
 import { geminiLines, geminiOneShot, geminiSessionId, geminiTranscripts } from './gemini.ts';
 
@@ -196,7 +196,7 @@ export function existingTraces(store: string, withText: (trace: Trace) => boolea
     if (!isObject(value) || typeof value.session_id !== 'string' || typeof value.version !== 'number'
       || !Array.isArray(value.source_line_range) || !Array.isArray(value.records)) throw new Error(`raw: invalid trace ${path}`);
     // Store-owned immutable format; reject missing identity before indexing it.
-    if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(String(value.agent_id))) throw new Error(`raw: invalid agent_id ${path}`);
+    if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini', 'grok', 'opencode'].includes(String(value.agent_id))) throw new Error(`raw: invalid agent_id ${path}`);
     const trace = value as unknown as Trace;
     if (!withText(trace)) trace.records = [];
     return trace;
@@ -225,7 +225,7 @@ function traceVersions(store: string): TraceVersion[] {
   return walk(join(store, 'raw'), true).filter(path => /\.v\d+\.json$/.test(path)).map(path => {
     const header: unknown = JSON.parse(firstLine(path).replace(/,"records":\[$/, '}'));
     if (!isObject(header) || typeof header.session_id !== 'string' || typeof header.user_id !== 'string'
-      || (header.agent_id !== 'claude-code' && header.agent_id !== 'codex' && header.agent_id !== 'hermes' && header.agent_id !== 'openclaw' && header.agent_id !== 'cursor' && header.agent_id !== 'gemini')
+      || (header.agent_id !== 'claude-code' && header.agent_id !== 'codex' && header.agent_id !== 'hermes' && header.agent_id !== 'openclaw' && header.agent_id !== 'cursor' && header.agent_id !== 'gemini' && header.agent_id !== 'grok' && header.agent_id !== 'opencode')
       || typeof header.version !== 'number' || !Number.isInteger(header.version) || header.version < 1
       || !Array.isArray(header.source_line_range) || header.source_line_range.length !== 2
       || !header.source_line_range.every(line => Number.isInteger(line) && line >= 1)
@@ -281,7 +281,7 @@ function sessionDetails(lines: readonly ParsedLine[], harness: Harness, path: st
   const metadata = lines.find(line => line.record.type === 'session_meta')?.record.payload;
   const meta = isObject(metadata) ? metadata : {};
   const first = lines.find(line => typeof line.record.cwd === 'string')?.record ?? {};
-  const id = harness === 'claude-code' || harness === 'cursor' ? basename(path, '.jsonl') : harness === 'gemini' ? geminiSessionId(path, lines) : meta.id;
+  const id = harness === 'claude-code' || harness === 'cursor' || harness === 'grok' ? basename(path, '.jsonl') : harness === 'gemini' ? geminiSessionId(path, lines) : meta.id;
   if (typeof id !== 'string' || !id || /[\/\\\0]/.test(id) || id === '.' || id === '..') throw new Error(`session: invalid session id in ${path}`);
   const cwd = harness === 'claude-code' ? first.cwd : meta.cwd;
   const remote = isObject(meta.git) ? meta.git.repository_url : undefined;
@@ -304,6 +304,8 @@ export function harvest(store: string, config: Config, state: State, user: strin
     openclaw: readCatalogue([openclawSkills]),
     cursor: readCatalogue([claudeSkills, codexSkills]),
     gemini: readCatalogue([join(config.gemini_root, 'skills')]),
+    grok: readCatalogue([join(config.grok_root, 'skills'), claudeSkills]),
+    opencode: readCatalogue([claudeSkills]),
   };
   const history = readHistory(config.claude_home);
   const signals: unknown = JSON.parse(readFileSync(join(paths.references, 'signals.json'), 'utf8'));
@@ -322,9 +324,9 @@ export function harvest(store: string, config: Config, state: State, user: strin
   const floor = now.getTime() - limits.firstDays * 86_400_000;
   const quiet = now.getTime() - limits.quietMinutes * 60_000;
   const inputs: { path: string; harness: Harness; mtime: number; read?: () => ParsedSession }[] = [];
-  for (const [root, harness] of [[config.claude_root, 'claude-code'], [config.codex_root, 'codex'], [config.cursor_root, 'cursor'], [config.gemini_root, 'gemini']] as const) {
+  for (const [root, harness] of [[config.claude_root, 'claude-code'], [config.codex_root, 'codex'], [config.cursor_root, 'cursor'], [config.gemini_root, 'gemini'], [join(config.grok_root, 'agent-host', 'projects'), 'grok']] as const) {
     const candidates = harness === 'codex' ? walk(root, true).filter(path => /^rollout-.*\.jsonl$/.test(basename(path)))
-      : harness === 'cursor' ? cursorTranscripts(root)
+      : harness === 'cursor' || harness === 'grok' ? cursorTranscripts(root)
       : harness === 'gemini' ? geminiTranscripts(root)
       : (existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).flatMap(entry => walk(join(root, entry.name), false).filter(path => path.endsWith('.jsonl'))) : []);
     const pending = Object.keys(state.pending).filter(path => isWithin(root, path));
@@ -336,7 +338,7 @@ export function harvest(store: string, config: Config, state: State, user: strin
   }
   const startingCursors = { ...state.cursors };
   const earliest = Math.min(floor, ...Object.values(startingCursors));
-  inputs.push(...hermesSessions(config, earliest, quiet, log), ...openclawSessions(config, earliest, quiet, log));
+  inputs.push(...hermesSessions(config, earliest, quiet, log), ...openclawSessions(config, earliest, quiet, log), ...opencodeSessions(config, earliest, quiet, log));
   for (const input of inputs.sort((a, b) => a.mtime - b.mtime || a.path.localeCompare(b.path))) {
     const { path, harness, mtime } = input;
     const pending = state.pending[path];
@@ -367,13 +369,18 @@ export function harvest(store: string, config: Config, state: State, user: strin
       continue;
     }
     if (!parsed.complete_lines) continue;
-    if (harness === 'cursor') parsed.lines = cursorLines(parsed.lines);
+    if (harness === 'cursor' || harness === 'grok') parsed.lines = cursorLines(parsed.lines);
+    if (harness === 'grok') {
+      const firstUser = parsed.lines.find(line => line.record.type === 'user');
+      const raw = firstUser ? contentText(payload(firstUser.record, harness).content) : '';
+      if ((cursorUserText(raw) ?? raw).startsWith('[sno-oneshot]')) continue;
+    }
     if (harness === 'gemini') {
       parsed.lines = geminiLines(path, parsed.lines);
       if (geminiOneShot(parsed.lines)) continue;
     }
     const detail = sessionDetails(parsed.lines, harness, path);
-    if (harness === 'cursor' || harness === 'gemini') detail.cwd = recordedProject(harness, detail.id, log);
+    if (harness === 'cursor' || harness === 'gemini' || harness === 'grok') detail.cwd = recordedProject(harness, detail.id, log);
     const missingCwd = detail.cwd && !existsSync(detail.cwd) ? detail.cwd : undefined;
     if (missingCwd && harness === 'claude-code') detail.cwd = history.find(item => item.sessionId === detail.id && item.project && existsSync(item.project))?.project ?? '';
     const identity = resolveIdentity({ user_id: user, harness, cwd: detail.cwd, remote: detail.remote ?? gitRemote(detail.cwd),
@@ -396,7 +403,7 @@ export function harvest(store: string, config: Config, state: State, user: strin
         const typed = historyPrompt(history, detail.id, item.record.timestamp);
         if (typed !== contentText(payload(item.record, harness).content)) item.user_text = typed;
       }
-      if (harness === 'cursor' && item.record.type === 'user') item.user_text = cursorUserText(contentText(payload(item.record, harness).content));
+      if ((harness === 'cursor' || harness === 'grok') && item.record.type === 'user') item.user_text = cursorUserText(contentText(payload(item.record, harness).content));
       const result = redactValue(item);
       if (!isObject(result.value) || !isObject(result.value.record)) throw new Error('redaction: record shape changed');
       item.record = result.value.record;
