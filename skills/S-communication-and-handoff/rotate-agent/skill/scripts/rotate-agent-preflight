@@ -84,23 +84,24 @@ fi
 
 # 4. Both quotas readable now; the receiver must have headroom or there is nobody to rotate to.
 read_verdict() {
-  local agent="$1" out args=(--agent "$1" --json)
+  local agent="$1" args=(--agent "$1" --json)
   if [[ "$agent" == "$FROM" && -n "$SENDER" ]]; then args+=(--seat "$SENDER"); fi
   if [[ "$agent" == "$TO" && -n "$MODEL" ]]; then args+=(--model "$MODEL"); fi
-  out="$(bounded 60 "${QUOTA_CMD[@]}" "${args[@]}")" || printf 'rotate-agent-preflight: quota read failed agent=%s; inspecting verdict\n' "$agent" >&2
-  jq -r '.vendor.verdict // "unknown"' <<<"$out" 2>/dev/null || printf 'unknown\n'
+  quota="$(bounded 60 "${QUOTA_CMD[@]}" "${args[@]}")" || printf 'rotate-agent-preflight: quota read failed agent=%s; inspecting verdict\n' "$agent" >&2
+  verdict="$(jq -r '.vendor.verdict // "unknown"' <<<"$quota" 2>/dev/null)" || verdict=unknown
 }
 fail_quota() {
-  local side="$1" agent="$2" next="$3"
+  local side="$1" agent="$2" next="$3" reason
   if [[ "$agent" == opencode && "$verdict" == unknown ]]; then
-    fail "quota-$side" "OpenCode quota unreadable" "sign in to OpenCode with the same OpenAI account as Codex"
+    reason="$(jq -r '.vendor.reason // .reason // empty' <<<"$quota" 2>/dev/null)" || reason=''
+    fail "quota-$side" "OpenCode quota unreadable" "${reason:-$next}"
   fi
   fail "quota-$side" "$agent quota reads '$verdict'" "$next"
 }
-verdict="$(read_verdict "$FROM")"
+read_verdict "$FROM"
 [[ "$verdict" =~ ^(go|short_only|wait|owner_action|unread)$ ]] || fail_quota from "$FROM" "read the sender model before arming"
 ok quota-from
-verdict="$(read_verdict "$TO")"
+read_verdict "$TO"
 [[ "$verdict" =~ ^(go|short_only|unread)$ ]] || fail_quota to "$TO" "try the next candidate"
 ok quota-to
 

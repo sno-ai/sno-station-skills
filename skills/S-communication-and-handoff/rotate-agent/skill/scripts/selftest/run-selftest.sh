@@ -150,20 +150,22 @@ for pair in 'grok opencode' 'opencode grok'; do
 done
 cat >"$GF/unreadable-quota" <<'SH'
 #!/usr/bin/env bash
-if [[ "$2" == opencode ]]; then
-  printf '{"vendor":{"verdict":"unknown"}}\n'
-else
-  printf '{"vendor":{"verdict":"go"}}\n'
-fi
+case "$2:$QUOTA_TEST_SIDE" in
+  opencode:from) printf '{"vendor":{"verdict":"unknown","reason":"selected model has no subscription quota"}}\n' ;;
+  opencode:to) printf '{"vendor":{"verdict":"unknown"},"reason":"could not read the quota from Codex"}\n' ;;
+  *) printf '{"vendor":{"verdict":"go"}}\n' ;;
+esac
 SH
 chmod +x "$GF/unreadable-quota"
 for side in from to; do
   pair=(--from opencode --to grok)
   [[ "$side" == from ]] || pair=(--from grok --to opencode)
   rc=0
-  out=$(PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" "${pair[@]}" --cwd "$REPO" --quota-cmd "$GF/unreadable-quota") || rc=$?
+  out=$(QUOTA_TEST_SIDE="$side" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" "${pair[@]}" --cwd "$REPO" --quota-cmd "$GF/unreadable-quota") || rc=$?
+  expected='1 FAIL quota-from: OpenCode quota unreadable -> selected model has no subscription quota'
+  [[ "$side" == from ]] || expected='1 FAIL quota-to: OpenCode quota unreadable -> could not read the quota from Codex'
   check "preflight explains unreadable OpenCode quota ($side)" \
-    "1 FAIL quota-$side: OpenCode quota unreadable -> sign in to OpenCode with the same OpenAI account as Codex" \
+    "$expected" \
     "$rc $(grep -m1 FAIL <<<"$out")"
 done
 front="$(sed -n '1,/^---$/!d;p' "$SKILL/SKILL.md" | sed -n '2,$p')"
