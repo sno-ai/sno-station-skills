@@ -124,7 +124,7 @@ export function writeLocally(store: string, config: Config, runId: string, eligi
   let instructions: string | undefined;
   const mark = (trace: Trace, outcome: string): void => appendRows(join(store, reflectionFiles.localWriter),
     [{ trace_key: traceKey(trace), run_id: runId, call_id: 'R5', result: outcome }]);
-  for (const harness of ['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'] as const) {
+  for (const harness of ['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini', 'grok', 'opencode'] as const) {
     let staged = false;
     for (const { trace, events, calls, verdicts } of pick(eligible, harness, done)) {
       try {
