@@ -199,8 +199,9 @@ function opencodeBlocks(block: Record<string, unknown>): Record<string, unknown>
   if (state.status === 'completed' || state.status === 'error') {
     const text = Array.isArray(state.content) ? state.content.filter(isObject)
       .flatMap(part => part.type === 'text' && typeof part.text === 'string' ? [part.text] : []).join('\n') : '';
+    const error = isObject(state.error) ? state.error.message : state.error;
     return [call, { type: 'tool_result', tool_use_id: block.id,
-      content: text || state.error, is_error: state.status === 'error' }];
+      content: text || error, is_error: state.status === 'error' }];
   }
   return [call];
 }
