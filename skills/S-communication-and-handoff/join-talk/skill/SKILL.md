@@ -40,8 +40,8 @@ A Cursor IDE chat has no terminal: it is registered by its conversation id (chan
 card reaches it when its turn ends. Other manually opened agents use their discovered terminal input
 endpoint. Codex uses its native message queue when available, independently of the terminal.
 Grok joins from an interactive window using its terminal, even though its shell also reports
-Cursor variables. OpenCode joins from a tmux window with Reach 2.6 or later. Reach binds the
-seat to `OPENCODE_SESSION_ID` so another conversation in the same pane does not claim it.
+Cursor variables. OpenCode joins from a tmux or Orca window. Reach uses
+`OPENCODE_SESSION_ID` to identify the seat and updates it when the window changes sessions.
 
 For another machine, registration alone is not connection setup. Both machines need
 Reach's receiving process and reciprocal contacts (`network` and `peer` in the installed

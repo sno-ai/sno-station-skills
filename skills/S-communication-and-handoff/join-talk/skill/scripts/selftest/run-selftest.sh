@@ -240,6 +240,14 @@ out="$(cd "$REPO" && env -i HOME="$FAKE_HOME" PATH="$FAKE_HOME/bin:$PATH" JOIN_S
 grep -Fxq 'opencode session ses_window123' "$LOG" ||
   fail 'OpenCode registration did not bind the session'
 
+: >"$LOG"
+out="$(cd "$REPO" && env -i HOME="$FAKE_HOME" PATH="$FAKE_HOME/bin:$PATH" JOIN_SELFTEST_LOG="$LOG" \
+  OPENCODE=1 OPENCODE_SESSION_ID=ses_window123 ORCA_TAB_ID=tab-open ORCA_TERMINAL_HANDLE=term_open \
+  bash "$JOIN" 2>"$WORK/opencode-orca.err")" || fail 'OpenCode could not join from Orca'
+[[ "$out" == "joined my-repo-v2.agent@$host" ]] || fail "OpenCode Orca: stdout was $out"
+grep -Fxq "sno reach register --as my-repo-v2.agent@$host --channel orca --handle term_open" "$LOG" ||
+  fail 'OpenCode registration did not use its Orca terminal'
+
 # A headless Grok tool inherits its caller's window and Cursor markers.
 : >"$LOG"
 rc=0

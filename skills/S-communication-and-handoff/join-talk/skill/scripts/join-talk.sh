@@ -92,11 +92,6 @@ if [[ -n "$codex_handle" ]]; then
   identity="terminal:$codex_handle"
   reach_channel='terminal'
   reach_handle="$codex_handle"
-elif [[ -n "$opencode_session" ]]; then
-  [[ -n "${TMUX_PANE:-}" ]] || die 3 'OpenCode needs its own tmux window to join Reach'
-  identity="opencode:$opencode_session"
-  reach_channel='tmux'
-  reach_handle="$TMUX_PANE"
 elif [[ -n "${TMUX_PANE:-}" ]]; then
   identity="tmux-pane:${TMUX_PANE}"
   reach_channel='tmux'
@@ -106,6 +101,8 @@ elif [[ -z "${TMUX:-}" && -n "${ORCA_TAB_ID:-}" ]]; then
   reach_channel='orca'
   reach_handle="${ORCA_TERMINAL_HANDLE:-}"
   [[ -n "$reach_handle" ]] || die 3 'under Orca but ORCA_TERMINAL_HANDLE is empty: Reach cannot address this terminal'
+elif [[ -n "$opencode_session" ]]; then
+  die 3 'OpenCode needs its own tmux or Orca window to join Reach'
 elif [[ -n "${CURSOR_CONVERSATION_ID:-}" && -z "${CURSOR_INVOKED_AS:-}${GROK_AGENT:-}" ]]; then
   # A Cursor IDE chat has no terminal; Reach delivers to it through the chat's conversation id.
   identity="cursor-ide:${CURSOR_CONVERSATION_ID}"
@@ -117,6 +114,7 @@ else
   reach_channel='terminal'
   identity="terminal:$reach_handle"
 fi
+[[ -z "$opencode_session" || -n "$codex_handle" ]] || identity="opencode:$opencode_session"
 
 host="$(hostname | tr '[:upper:]' '[:lower:]')"
 [[ -n "$host" ]] || die 4 'hostname printed nothing'
