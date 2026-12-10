@@ -238,13 +238,22 @@ with sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', 
 `, database], { encoding: 'utf8', timeout: Math.min(timeout, 20_000) }).trim();
     }
     if (!model) throw new BackendError('labeler-unavailable', 'opencode: no model in session data');
-    Object.assign(env, { XDG_DATA_HOME: dirname(opencode_root), OPENCODE_CONFIG_CONTENT: JSON.stringify({ agents: { 'sno-review': {
-      mode: 'primary', permissions: [{ action: '*', resource: '*', effect: 'deny' }],
-    } } }) });
-    args = ['run', '--standalone', '--format', 'json', '-m', model, '--agent', 'sno-review'];
+    const configPath = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'opencode', 'opencode.json');
+    let config: unknown;
+    if (existsSync(configPath)) {
+      try { config = JSON.parse(readFileSync(configPath, 'utf8')); }
+      catch { throw new BackendError('labeler-unavailable', 'opencode: could not read opencode.json'); }
+    }
+    const { provider, model: defaultModel } = isObject(config) ? config : {};
+    Object.assign(env, { XDG_DATA_HOME: dirname(opencode_root),
+      OPENCODE_CONFIG_CONTENT: JSON.stringify({ provider, model: defaultModel, agents: { 'sno-review': {
+        mode: 'primary', permissions: [{ action: '*', resource: '*', effect: 'deny' }],
+      } } }) });
+    args = ['run', '--standalone', '--archived', '--format', 'json', '-m', model, '--agent', 'sno-review'];
   }
-  const child = spawnSync(cli, args, { cwd, env, input, encoding: 'utf8', timeout, killSignal: 'SIGKILL',
-    detached: true, maxBuffer: 64 * 1024 * 1024 });
+  const options = { cwd, env, input, encoding: 'utf8', timeout, killSignal: 'SIGKILL',
+    detached: true, maxBuffer: 64 * 1024 * 1024 } satisfies SpawnSyncOptionsWithStringEncoding & { detached: boolean };
+  const child = spawnSync(cli, args, options);
   killGroup(child.pid);
   if (isObject(child.error) && child.error.code === 'ETIMEDOUT') throw new CeilingReached('per-call-timeout');
   if (child.error || child.status !== 0) throw new BackendError('labeler-unavailable', `${cli}: ${child.error ?? `exit ${child.status}`}`);
