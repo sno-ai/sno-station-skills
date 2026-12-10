@@ -90,7 +90,10 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    must answer on the chosen vendor: use rotate-agent's `rotate-agent-answer-provider`
    with `--agent <agent> --seat <B> --receipt <call-deliveryReceipt>`. Unknown or wrong provider
    fails that candidate; log the seat/model/error and try the next pick candidate with B paused.
-   Claude Code/Codex/Gemini/Grok vendors are fixed. OpenCode uses the provider recorded on the answering session message. Cursor uses its integrated concrete model/vendor read.
+   Claude Code/Codex/Gemini/Grok vendors are fixed. For OpenCode, run
+   `opencode api --standalone GET /api/session/<id>/message` for B's session and read the
+   answering assistant message's `.model.providerID` and model ID. Use the answering model's
+   vendor, resolving reseller providers by the model name. Cursor uses its integrated concrete model/vendor read.
    A then repeats and compares its Git/untracked-file observations. Any difference or incomplete brief fails the transfer; A retains ownership.
 4. **Prepare a new card only for card-backed work.** Use the fresh Message-ID reserved for B under
    the same X-Work, with From A, To B, and **Reply-To R**. Link A's original card and the
