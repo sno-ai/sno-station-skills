@@ -190,6 +190,45 @@ if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
     exit 1
 fi
 
+for flag in --journey --grace-mins --stall-mins --max-hours --gpus --tick-secs; do
+    status=0
+    HOME="$test_dir/home" bash "$selftest_dir/../gpu-watch.sh" "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "gpu-watch: $flag needs a value"; then
+        printf 'gpu-watch.sh %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
+for flag in --callsign --pid --checkout --runtime --session-file --stale-seconds; do
+    status=0
+    HOME="$test_dir/home" bash "$selftest_dir/../exec-state.sh" "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "exec-state: $flag needs a value"; then
+        printf 'exec-state.sh %s: expected exit 64, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
+for mode in '' --check; do
+    for flag in --repo --config-dir; do
+        status=0
+        HOME="$test_dir/home" bash "$selftest_dir/../exec-trust.sh" ${mode:+"$mode"} "$flag" \
+            >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+        if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+            ! cmp -s - "$test_dir/stderr" <<< "exec-trust: $flag needs a value"; then
+            printf 'exec-trust.sh %s%s: expected exit 64, empty stdout and only the missing-value error on stderr, got exit %s\n' \
+                "${mode:+$mode }" "$flag" "$status" >&2
+            cat -- "$test_dir/stderr" >&2
+            exit 1
+        fi
+    done
+done
+
 for flag in --repo --lane --field; do
     status=0
     bash "$selftest_dir/../lane-resolve.sh" "$flag" >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
