@@ -80,6 +80,9 @@ test('the native labelers read marked input and OpenCode uses the original data 
   });
   Object.assign(process.env, { HOME: home, GROK_HOME: join(home, '.grok'), XDG_DATA_HOME: join(home, 'data'),
     XDG_CONFIG_HOME: config, OPENCODE_CONFIG_DIR: join(config, 'opencode'), PATH: `${bin}:${prior.PATH}` });
+  mkdirSync(join(config, 'opencode'), { recursive: true });
+  writeFileSync(join(config, 'opencode', 'opencode.json'),
+    '{"provider":{"acme":{"name":"Fixture provider"}},"model":"acme/default","plugin":["fixture-plugin"]}');
   mkdirSync(join(home, 'data', 'opencode'), { recursive: true });
   execFileSync('python3', ['-c', `
 import json, sqlite3, sys
@@ -114,6 +117,8 @@ if (!process.env.HOME.startsWith(${JSON.stringify(`${isolated}/`)})
     || process.env.XDG_DATA_HOME !== ${JSON.stringify(join(home, 'data'))}
     || !fs.existsSync(join(process.env.XDG_DATA_HOME, 'opencode', 'opencode.db'))
     || fs.readdirSync('.').length !== 0 || !args.includes('--standalone')
+    || !args.includes('--archived') || config.provider?.acme?.name !== 'Fixture provider'
+    || config.model !== 'acme/default' || 'plugin' in config
     || config.agents['sno-review'].permissions[0].effect !== 'deny'
     || !fs.readFileSync(0, 'utf8').startsWith('[sno-oneshot]')) process.exit(3);
 console.log(JSON.stringify({ type: 'text', part: { text: 'OpenCode verdict from ' + args[args.indexOf('-m') + 1] } }));
