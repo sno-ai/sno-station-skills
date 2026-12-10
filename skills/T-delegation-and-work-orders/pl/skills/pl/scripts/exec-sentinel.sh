@@ -22,14 +22,30 @@ esac
 LOG=""; REPO=""; PL=""; COS=""; JOURNEY="unknown"; STALL_MIN=8; FROM=""; TICK=60
 while [ $# -gt 0 ]; do
   case "$1" in
-    --log) LOG="$2"; shift 2;;
-    --repo) REPO="$2"; shift 2;;
-    --pl) PL="$2"; shift 2;;
-    --cos) COS="$2"; shift 2;;
-    --journey) JOURNEY="$2"; shift 2;;
-    --stall-min) STALL_MIN="$2"; shift 2;;
-    --tick-secs) TICK="$2"; shift 2;;
-    --from) FROM="$2"; shift 2;;
+    --log)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      LOG="$2"; shift 2;;
+    --repo)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      REPO="$2"; shift 2;;
+    --pl)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      PL="$2"; shift 2;;
+    --cos)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      COS="$2"; shift 2;;
+    --journey)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      JOURNEY="$2"; shift 2;;
+    --stall-min)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      STALL_MIN="$2"; shift 2;;
+    --tick-secs)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      TICK="$2"; shift 2;;
+    --from)
+      [ $# -ge 2 ] || { echo "exec-sentinel: $1 needs a value" >&2; exit 64; }
+      FROM="$2"; shift 2;;
     *) echo "unknown arg: $1" >&2; exit 64;;
   esac
 done
