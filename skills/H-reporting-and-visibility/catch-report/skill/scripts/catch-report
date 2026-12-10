@@ -284,8 +284,7 @@ collect_opencode() {
   if ! rows="$(sqlite3 -readonly -json "$OPENCODE_DB" "
     WITH recent AS (
       SELECT s.id AS session_id FROM session_v2 AS s
-      WHERE s.time_archived IS NULL
-        AND EXISTS (SELECT 1 FROM session_message AS m WHERE m.session_id = s.id AND m.time_created >= $cutoff_ms)
+      WHERE EXISTS (SELECT 1 FROM session_message AS m WHERE m.session_id = s.id AND m.time_created >= $cutoff_ms)
         AND COALESCE((SELECT json_extract(m.data, '$.text') FROM session_message AS m
           WHERE m.session_id = s.id AND m.type = 'user' ORDER BY m.seq LIMIT 1), '') NOT GLOB '[[]sno-oneshot]*'
     )

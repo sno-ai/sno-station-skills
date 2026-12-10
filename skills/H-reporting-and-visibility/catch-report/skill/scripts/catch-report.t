@@ -379,8 +379,8 @@ sqlite3 "$root/count/opencode/opencode.db" "DELETE FROM session_v2 WHERE id IN (
   DELETE FROM session_message WHERE session_id IN ('ses_completed','ses_error','ses_error_string');
   DELETE FROM session_part WHERE message_id IN ('a3','a4','a5');"
 status="$(XDG_DATA_HOME="$root/count" HOME="$root" run brief --agent opencode --since 2026-09-20 --stats "$root/stats.jsonl")"
-[[ "$status" == 0 ]] && has 'Read from 1 conversations' || fail 'counts only the normal OpenCode session'
-ok 'OpenCode count excludes the marked and archived sessions'
+[[ "$status" == 0 ]] && has 'Read from 2 conversations' || fail 'counts both the active and archived user conversations'
+ok 'OpenCode count includes archived user conversations and excludes the marked session'
 status="$(TMPDIR="$root/tmp" XDG_CONFIG_HOME="$root/.config" XDG_DATA_HOME="$root/data" HOME="$root" run self --agent opencode --since 2026-09-20 --list --stats "$root/stats.jsonl")"
 [[ "$status" == 0 ]] && has 'Candidate moments (an agent reacting to a failure or admitting an error): 4;' ||
   fail 'OpenCode finds three tool failures and the admission, and skips the one-shot'
