@@ -10,7 +10,7 @@ set -Eeuo pipefail
 usage() {
   local status="${1:-2}"
   cat >&"$((status == 0 ? 1 : 2))" <<'USAGE'
-usage: rotate-agent-preflight --from claude-code|codex|cursor|gemini|hermes|openclaw --to <agent> [--model <M>] [--provider <P>] --cwd <checkout>
+usage: rotate-agent-preflight --from claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw --to <agent> [--model <M>] [--provider <P>] --cwd <checkout>
                               [--sender <seat-address>] [--quota-cmd <cmd>]
 prints one line per check: OK <check> | FAIL <check>: <what> -> <what to do>
 USAGE
@@ -31,7 +31,7 @@ while [[ $# -gt 0 ]]; do
     *) printf 'rotate-agent-preflight: unknown option %s\n' "$1" >&2; usage ;;
   esac
 done
-[[ "$FROM" =~ ^(claude-code|codex|cursor|gemini|hermes|openclaw)$ && "$TO" =~ ^(claude-code|codex|cursor|gemini|hermes|openclaw)$ && "$FROM" != "$TO" && -n "$CWD" ]] || usage
+[[ "$FROM" =~ ^(claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw)$ && "$TO" =~ ^(claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw)$ && "$FROM" != "$TO" && -n "$CWD" ]] || usage
 
 KIND="$TO"
 case "$TO" in claude-code) KIND=claude ;; cursor) KIND=cursor-agent ;; esac
