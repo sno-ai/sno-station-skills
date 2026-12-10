@@ -320,7 +320,7 @@ printf '%s\n' "$GROK_REPLY"
 SH
 cat >"$root/bin/opencode" <<'SH'
 #!/usr/bin/env bash
-[[ "$*" == 'run --standalone --format json -m acme/judge-1 --agent sno-review' ]] || exit 1
+[[ "$*" == 'run --standalone --archived --format json -m acme/judge-1 --agent sno-review' ]] || exit 1
 prompt="$(cat)"
 [[ "$prompt" == '[sno-oneshot] '* ]] || exit 1
 case "$prompt" in
@@ -331,13 +331,17 @@ esac
 [[ "$HOME" == "$TMPDIR/"* && "$OPENCODE_CONFIG_DIR" == "$HOME/config/opencode" ]] || exit 1
 [[ "$XDG_DATA_HOME" == "$FAKE_ROOT/data" && -f "$XDG_DATA_HOME/opencode/opencode.db" ]] || exit 1
 [[ "$OPENCODE_DB" == "$FAKE_ROOT/data/opencode/opencode.db" && -z "$(find . -mindepth 1 -print -quit)" ]] || exit 1
-jq -e '.agents["sno-review"].permissions == [{action: "*", resource: "*", effect: "deny"}]' <<<"$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 1
+jq -e '.agents["sno-review"].permissions == [{action: "*", resource: "*", effect: "deny"}]
+  and .provider.acme.name == "Fixture provider" and .model == "acme/judge-1" and (has("plugin") | not)' <<<"$OPENCODE_CONFIG_CONTENT" >/dev/null || exit 1
 printf '{"type":"text","part":{"text":"SELF"}}\n'
 SH
 chmod +x "$root/bin/grok" "$root/bin/opencode"
 mkdir -p "$root/.config/opencode"
-printf '{"model":"acme/judge-1"}\n' >"$root/.config/opencode/opencode.json"
+printf '{"model":"acme/judge-1","provider":{"acme":{"name":"Fixture provider"}},"plugin":["fixture-plugin"]}\n' >"$root/.config/opencode/opencode.json"
 sqlite3 "$root/data/opencode/opencode.db" <<'SQL'
+CREATE TABLE session_v2(id TEXT PRIMARY KEY, time_archived INTEGER);
+INSERT INTO session_v2 VALUES ('ses_demo',NULL), ('ses_internal',NULL), ('ses_completed',NULL),
+  ('ses_error',NULL), ('ses_error_string',NULL), ('ses_archived',1796301002000);
 CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INT, time_created INT, data TEXT);
 CREATE TABLE session_part(message_id TEXT, ordinal INT, type TEXT, data TEXT);
 INSERT INTO session_message VALUES
@@ -350,7 +354,8 @@ INSERT INTO session_message VALUES
   ('u4','ses_error','user',1,1796301000000,'{"text":"run lint"}'),
   ('a4','ses_error','assistant',2,1796301001000,'{}'),
   ('u5','ses_error_string','user',1,1796301000000,'{"text":"run build"}'),
-  ('a5','ses_error_string','assistant',2,1796301001000,'{}');
+  ('a5','ses_error_string','assistant',2,1796301001000,'{}'),
+  ('u6','ses_archived','user',1,1796301000000,'{"text":"check archived session"}');
 INSERT INTO session_part VALUES
   ('a1',0,'text','{"text":"My mistake: my earlier edit broke the OpenCode import."}'),
   ('a2',0,'text','{"text":"My mistake: an internal answer must not count."}'),
@@ -368,6 +373,14 @@ for reply in '{"result":"SELF","text":"NONE"}' '{"text":"SELF"}'; do
 done
 ok 'Grok self-check counts a judged moment'
 mkdir -p "$root/tmp"
+mkdir -p "$root/count/opencode"
+sqlite3 "$root/data/opencode/opencode.db" ".backup '$root/count/opencode/opencode.db'"
+sqlite3 "$root/count/opencode/opencode.db" "DELETE FROM session_v2 WHERE id IN ('ses_completed','ses_error','ses_error_string');
+  DELETE FROM session_message WHERE session_id IN ('ses_completed','ses_error','ses_error_string');
+  DELETE FROM session_part WHERE message_id IN ('a3','a4','a5');"
+status="$(XDG_DATA_HOME="$root/count" HOME="$root" run brief --agent opencode --since 2026-09-20 --stats "$root/stats.jsonl")"
+[[ "$status" == 0 ]] && has 'Read from 1 conversations' || fail 'counts only the normal OpenCode session'
+ok 'OpenCode count excludes the marked and archived sessions'
 status="$(TMPDIR="$root/tmp" XDG_CONFIG_HOME="$root/.config" XDG_DATA_HOME="$root/data" HOME="$root" run self --agent opencode --since 2026-09-20 --list --stats "$root/stats.jsonl")"
 [[ "$status" == 0 ]] && has 'Candidate moments (an agent reacting to a failure or admitting an error): 4;' ||
   fail 'OpenCode finds three tool failures and the admission, and skips the one-shot'

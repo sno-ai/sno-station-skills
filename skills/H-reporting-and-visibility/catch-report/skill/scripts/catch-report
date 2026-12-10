@@ -283,7 +283,11 @@ collect_opencode() {
   cutoff_ms="$(utc_epoch "$cutoff")000"
   if ! rows="$(sqlite3 -readonly -json "$OPENCODE_DB" "
     WITH recent AS (
-      SELECT DISTINCT session_id FROM session_message WHERE time_created >= $cutoff_ms
+      SELECT s.id AS session_id FROM session_v2 AS s
+      WHERE s.time_archived IS NULL
+        AND EXISTS (SELECT 1 FROM session_message AS m WHERE m.session_id = s.id AND m.time_created >= $cutoff_ms)
+        AND COALESCE((SELECT json_extract(m.data, '$.text') FROM session_message AS m
+          WHERE m.session_id = s.id AND m.type = 'user' ORDER BY m.seq LIMIT 1), '') NOT GLOB '[[]sno-oneshot]*'
     )
     SELECT m.session_id AS session, m.type AS kind, p.type AS part,
       strftime('%Y-%m-%dT%H:%M:%S', m.time_created / 1000, 'unixepoch') AS ts,
@@ -309,7 +313,7 @@ collect_opencode() {
               // ($d.state.error | if type == "object" then .message else . end) // "" | tostring) as $t
             | if $d.state.status == "error" or ($t | test($failing; "i")) then {k: "F", t: $t[:300]} else {k: "T"} end
           else empty end | . + {ts: $ts})
-    | '"$SKIP_ONESHOT | $PICK"' | . + {agent: "opencode", file: $session}
+    | '"$PICK"' | . + {agent: "opencode", file: $session}
   ' <<<"$rows" >>"$work/all.jsonl"
 }
 case "$AGENT" in
@@ -391,9 +395,13 @@ NONE: anything else: routine progress (starting the next step, checking that som
       timeout 180 grok --prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory |
       jq -r '.result // .text // empty' || true)"
   elif [[ "$agent" == opencode ]]; then
-    local home="$work/opencode-home.$i" cwd="$work/opencode-cwd.$i" data_home="${XDG_DATA_HOME:-$HOME/.local/share}" model
+    local home="$work/opencode-home.$i" cwd="$work/opencode-cwd.$i" data_home="${XDG_DATA_HOME:-$HOME/.local/share}" config model
     # Without a model OpenCode spends minutes loading installed skills, so the judge uses the person's own default.
-    model="$(jq -r '.model // empty' "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json" 2>/dev/null)"
+    config="$(jq -c '{provider, model} | with_entries(select(.value != null))
+      | . + {agents: {"sno-review": {mode: "primary",
+        permissions: [{action: "*", resource: "*", effect: "deny"}]}}}' \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json" 2>/dev/null)" || config='{}'
+    model="$(jq -r '.model // empty' <<<"$config")"
     if [[ -z "$model" ]]; then
       printf 'catch-report: no default model in OpenCode settings (opencode.json "model"); OpenCode moments not judged\n' >&2
       printf 'FAILED\n' >"$work/verdict.$i"
@@ -403,8 +411,8 @@ NONE: anything else: routine progress (starting the next step, checking that som
     out="$(cd -- "$cwd" && printf '[sno-oneshot] %s' "$prompt" |
       HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$data_home" XDG_STATE_HOME="$home/state" \
       XDG_CACHE_HOME="$home/cache" OPENCODE_DB="$OPENCODE_DB" OPENCODE_CONFIG_DIR="$home/config/opencode" \
-      OPENCODE_CONFIG_CONTENT='{"agents":{"sno-review":{"mode":"primary","permissions":[{"action":"*","resource":"*","effect":"deny"}]}}}' \
-      timeout 180 opencode run --standalone --format json -m "$model" --agent sno-review |
+      OPENCODE_CONFIG_CONTENT="$config" env -u OPENCODE_CONFIG -u OPENCODE_CLI_CONFIG_CONTENT \
+      timeout 180 opencode run --standalone --archived --format json -m "$model" --agent sno-review |
       jq -r 'select(.type == "text") | .part.text' || true)"
   elif [[ "$agent" == cursor ]]; then
     # cursor-agent has no flag to leave no session behind, so it runs with a throwaway home (removed with $work)
