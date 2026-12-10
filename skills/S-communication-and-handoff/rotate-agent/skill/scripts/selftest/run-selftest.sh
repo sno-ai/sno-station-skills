@@ -85,7 +85,7 @@ sed_i 's/owner_action/go/g;s/used_pct":null/used_pct":95/g' "$QUOTA_FIXTURES/sen
 : >"$QUOTA_LOG"
 check "healthy sender holds" "HOLD from=hermes remaining=5%" "$(run)"
 check "healthy tick reads no other agent" "1" "$(wc -l <"$QUOTA_LOG" | tr -d ' ')"
-for sender in claude-code codex cursor gemini hermes openclaw; do
+for sender in claude-code codex cursor gemini grok opencode hermes openclaw; do
   check "accepts $sender sender" "HOLD from=$sender" "$(FROM_OVERRIDE="$sender" run)"
 done
 if "$WATCH" --from codex --to claude-code-code --seat sender@host --state "$TMP/x" --cwd "$REPO" --quota-cmd "$FAKE" >/dev/null 2>&1; then rc=0; else rc=$?; fi
@@ -141,6 +141,13 @@ check "preflight names both Gemini command lines when neither is installed" 'FAI
 printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/agy"; chmod +x "$GF/agy"
 out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to gemini --cwd "$REPO" --quota-cmd "$FAKE" || true)
 check "preflight accepts agy for a Gemini receiver and spawns gemini" 'OK receiver-command|reach spawn gemini --as preflight.rotate-agent@' "$(grep -m1 receiver-command <<<"$out")|$(cat "$SPAWN_LOG")"
+for pair in 'grok opencode' 'opencode grok'; do
+  read -r sender receiver <<<"$pair"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/$receiver"; chmod +x "$GF/$receiver"
+  : >"$SPAWN_LOG"
+  out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from "$sender" --to "$receiver" --cwd "$REPO" --quota-cmd "$FAKE" || true)
+  check "preflight routes $sender to $receiver" "OK receiver-command|reach spawn $receiver --as preflight.rotate-agent@" "$(grep -m1 receiver-command <<<"$out")|$(cat "$SPAWN_LOG")"
+done
 front="$(sed -n '1,/^---$/!d;p' "$SKILL/SKILL.md" | sed -n '2,$p')"
 ok=1; grep -q '^name: rotate-agent$' <<<"$front" || ok=0
 for p in subscription-quota-check heartbeat reach; do grep -q "name: $p" <<<"$front" || ok=0; done
