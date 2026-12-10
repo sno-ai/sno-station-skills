@@ -34,7 +34,7 @@ function killGroup(pid: number | undefined): void {
   try { process.kill(-pid, 'SIGKILL'); } catch { /* the group is already gone */ }
 }
 
-// Cursor and Gemini CLI reuse their isolated homes. Grok and OpenCode use one throwaway home per call.
+// Cursor and Gemini CLI reuse their isolated homes. Grok and OpenCode isolate config per call.
 export function seedLoopHomes(store: string, config: Config, log: string[]): void {
   if (existsSync(config.cursor_root)) seedCursorHome(join(store, '.loop-home', 'cursor'), log);
   // Only when the run will use Gemini CLI: with agy installed the copied login would never be used.
@@ -222,26 +222,19 @@ function isolatedTurn(cli: 'grok' | 'opencode', model: string | undefined, promp
     args = ['--prompt-file', promptFile, '--output-format', 'json', '--permission-mode', 'plan', '--no-memory'];
     if (model) args.push('--model', model);
   } else {
-    const target = join(home, '.local', 'share', 'opencode');
-    mkdirSync(target, { recursive: true, mode: 0o700 });
     const database = join(opencode_root, 'opencode.db');
-    if (existsSync(database)) {
-      const selected = execFileSync('python3', ['-c', `
-import pathlib, sqlite3, sys
+    if (!model && existsSync(database)) {
+      model = execFileSync('python3', ['-c', `
+import json, pathlib, sqlite3, sys
 with sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', uri=True) as source:
-    with sqlite3.connect(sys.argv[2]) as destination:
-        source.backup(destination)
-    if not sys.argv[3]:
-        row = source.execute('SELECT model FROM session_v2 WHERE model IS NOT NULL ORDER BY time_updated DESC LIMIT 1').fetchone()
-        if row:
-            import json
-            model = json.loads(row[0])
-            print(model['providerID'] + '/' + model['id'])
-`, database, join(target, 'opencode.db'), model ?? ''], { encoding: 'utf8', timeout: Math.min(timeout, 20_000) });
-      model ||= selected.trim();
+    row = source.execute('SELECT model FROM session_v2 WHERE model IS NOT NULL ORDER BY time_updated DESC LIMIT 1').fetchone()
+    if row:
+        model = json.loads(row[0])
+        print(model['providerID'] + '/' + model['id'])
+`, database], { encoding: 'utf8', timeout: Math.min(timeout, 20_000) }).trim();
     }
     if (!model) throw new BackendError('labeler-unavailable', 'opencode: no model in session data');
-    Object.assign(env, { OPENCODE_CONFIG_CONTENT: JSON.stringify({ agents: { 'sno-review': {
+    Object.assign(env, { XDG_DATA_HOME: dirname(opencode_root), OPENCODE_CONFIG_CONTENT: JSON.stringify({ agents: { 'sno-review': {
       mode: 'primary', permissions: [{ action: '*', resource: '*', effect: 'deny' }],
     } } }) });
     args = ['run', '--standalone', '--format', 'json', '-m', model, '--agent', 'sno-review'];

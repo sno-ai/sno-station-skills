@@ -40,6 +40,13 @@ with sqlite3.connect(sys.argv[1]) as db:
         db.execute('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)', (session+'u', session, 'user', 4, at, at, json.dumps({'text': prompt})))
         db.execute('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)', (session+'a', session, 'assistant', 7, at, at, '{}'))
         db.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?, ?)', (session+'a', session, 0, 'text', None, '{"text":"OpenCode parser repaired"}'))
+        for ordinal, state in enumerate([
+            {'status': 'completed', 'input': {'command': 'make test'}, 'metadata': {},
+             'content': [{'type': 'text', 'text': 'Parser test failed'}, {'type': 'text', 'text': 'Expected two imports'}]},
+            {'status': 'error', 'input': {'command': 'make lint'}, 'error': 'Could not start lint'},
+        ], 1):
+            part = {'id': f'call_{ordinal}', 'name': 'bash', 'state': state}
+            db.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?, ?)', (session+'a', session, ordinal, 'tool', part['id'], json.dumps(part)))
 `, join(opencode_root, 'opencode.db'), String(at)]);
   const { traces } = harvest(tmp('grok-opencode-store'), config, emptyState(), 'u', now);
   assert.deepEqual(traces.map(trace => [trace.agent_id, trace.session_id]).sort(), [['grok', 'grok-normal'], ['opencode', 'ses_normal']]);
@@ -48,9 +55,11 @@ with sqlite3.connect(sys.argv[1]) as db:
   assert.match(rendered, /assistant Grok parser repaired/);
   assert.match(rendered, /user Fix the OpenCode parser/);
   assert.match(rendered, /assistant OpenCode parser repaired/);
+  assert.ok(rendered.includes('tool_result Parser test failed\\nExpected two imports'), rendered);
+  assert.ok(rendered.includes('tool_result Could not start lint'), rendered);
 });
 
-test('the native labelers read marked input in private homes and return the answer text', (t) => {
+test('the native labelers read marked input and OpenCode uses the original data directory', (t) => {
   const bin = tmp('grok-opencode-bin');
   const isolated = tmp('grok-opencode-labelers');
   const home = tmp('grok-opencode-user');
@@ -62,6 +71,13 @@ test('the native labelers read marked input in private homes and return the answ
     }
   });
   Object.assign(process.env, { HOME: home, GROK_HOME: join(home, '.grok'), XDG_DATA_HOME: join(home, 'data'), PATH: `${bin}:${prior.PATH}` });
+  mkdirSync(join(home, 'data', 'opencode'), { recursive: true });
+  execFileSync('python3', ['-c', `
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute('CREATE TABLE session_v2 (model TEXT, time_updated INTEGER)')
+    db.execute('INSERT INTO session_v2 VALUES (?, 1000)', (sys.argv[2],))
+`, join(home, 'data', 'opencode', 'opencode.db'), JSON.stringify({ providerID: 'acme', id: 'judge-1' })]);
   writeFileSync(join(bin, 'grok'), `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
@@ -74,15 +90,17 @@ console.log('{"text":"Grok verdict"}');
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 const config = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT);
-if (process.env.HOME === ${JSON.stringify(home)} || !args.includes('--standalone')
-    || args[args.indexOf('-m') + 1] !== 'openai/fixture-model'
+if (process.env.XDG_DATA_HOME !== ${JSON.stringify(join(home, 'data'))}
+    || !fs.existsSync(require('node:path').join(process.env.XDG_DATA_HOME, 'opencode', 'opencode.db'))
+    || fs.readdirSync('.').length !== 0 || !args.includes('--standalone')
+    || args[args.indexOf('-m') + 1] !== 'acme/judge-1'
     || config.agents['sno-review'].permissions[0].effect !== 'deny'
     || !fs.readFileSync(0, 'utf8').startsWith('[sno-oneshot]')) process.exit(3);
 console.log('{"type":"text","part":{"text":"OpenCode verdict"}}');
 `, { mode: 0o700 });
   const backend = new RealBackend(5_000, { loopHomeBase: isolated });
   assert.equal(backend.spawn({ cli: 'grok', cwd: home, input: 'Label the session' }).stdout, 'Grok verdict');
-  assert.equal(backend.spawn({ cli: 'opencode', cwd: home, model: 'openai/fixture-model', input: 'Label the session' }).stdout, 'OpenCode verdict');
+  assert.equal(backend.spawn({ cli: 'opencode', cwd: home, input: 'Label the session' }).stdout, 'OpenCode verdict');
 });
 
 test('recall and lesson accept both agents and write usage against the right session', () => {
