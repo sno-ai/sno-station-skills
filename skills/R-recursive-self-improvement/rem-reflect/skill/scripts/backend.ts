@@ -238,11 +238,21 @@ with sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', 
 `, database], { encoding: 'utf8', timeout: Math.min(timeout, 20_000) }).trim();
     }
     if (!model) throw new BackendError('labeler-unavailable', 'opencode: no model in session data');
-    const configPath = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'opencode', 'opencode.json');
+    const configDir = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'opencode');
+    const configName = existsSync(join(configDir, 'opencode.jsonc')) ? 'opencode.jsonc' : 'opencode.json';
+    const configPath = join(configDir, configName);
     let config: unknown;
     if (existsSync(configPath)) {
-      try { config = JSON.parse(readFileSync(configPath, 'utf8')); }
-      catch { throw new BackendError('labeler-unavailable', 'opencode: could not read opencode.json'); }
+      try {
+        // Skip comments and trailing commas, preserving quoted strings in both passes.
+        const withoutComments = readFileSync(configPath, 'utf8')
+          .replace(/"(?:[^"\\]|\\.)*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, match => match.startsWith('"') ? match : '');
+        const withoutTrailingCommas = withoutComments
+          .replace(/"(?:[^"\\]|\\.)*"|,(?=\s*[}\]])/g, match => match === ',' ? '' : match);
+        config = JSON.parse(withoutTrailingCommas);
+      } catch {
+        console.error(`opencode: could not read ${configName}; continuing without copied settings`);
+      }
     }
     const { provider, model: defaultModel } = isObject(config) ? config : {};
     Object.assign(env, { XDG_DATA_HOME: dirname(opencode_root),

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RealBackend } from './backend.ts';
@@ -64,7 +64,7 @@ with sqlite3.connect(sys.argv[1]) as db:
   assert.ok(rendered.includes('tool_result Could not start lint'), rendered);
 });
 
-test('the native labelers read marked input and OpenCode uses the original data directory', (t) => {
+test('the native labelers read marked input and OpenCode uses the original data directory', async (t) => {
   const bin = tmp('grok-opencode-bin');
   const isolated = tmp('grok-opencode-labelers');
   const home = tmp('grok-opencode-user');
@@ -81,8 +81,6 @@ test('the native labelers read marked input and OpenCode uses the original data 
   Object.assign(process.env, { HOME: home, GROK_HOME: join(home, '.grok'), XDG_DATA_HOME: join(home, 'data'),
     XDG_CONFIG_HOME: config, OPENCODE_CONFIG_DIR: join(config, 'opencode'), PATH: `${bin}:${prior.PATH}` });
   mkdirSync(join(config, 'opencode'), { recursive: true });
-  writeFileSync(join(config, 'opencode', 'opencode.json'),
-    '{"provider":{"acme":{"name":"Fixture provider"}},"model":"acme/default","plugin":["fixture-plugin"]}');
   mkdirSync(join(home, 'data', 'opencode'), { recursive: true });
   execFileSync('python3', ['-c', `
 import json, sqlite3, sys
@@ -117,15 +115,45 @@ if (!process.env.HOME.startsWith(${JSON.stringify(`${isolated}/`)})
     || process.env.XDG_DATA_HOME !== ${JSON.stringify(join(home, 'data'))}
     || !fs.existsSync(join(process.env.XDG_DATA_HOME, 'opencode', 'opencode.db'))
     || fs.readdirSync('.').length !== 0 || !args.includes('--standalone')
-    || !args.includes('--archived') || config.provider?.acme?.name !== 'Fixture provider'
-    || config.model !== 'acme/default' || 'plugin' in config
+    || !args.includes('--archived') || 'plugin' in config
     || config.agents['sno-review'].permissions[0].effect !== 'deny'
     || !fs.readFileSync(0, 'utf8').startsWith('[sno-oneshot]')) process.exit(3);
-console.log(JSON.stringify({ type: 'text', part: { text: 'OpenCode verdict from ' + args[args.indexOf('-m') + 1] } }));
+const settings = JSON.stringify([config.provider?.acme?.name, config.model]);
+console.log(JSON.stringify({ type: 'text', part: { text: 'OpenCode verdict from ' + args[args.indexOf('-m') + 1] + ' ' + settings } }));
 `, { mode: 0o700 });
   const backend = new RealBackend(5_000, { loopHomeBase: isolated });
   assert.equal(backend.spawn({ cli: 'grok', cwd: home, input: 'Label the session' }).stdout, 'Grok verdict');
-  assert.equal(backend.spawn({ cli: 'opencode', cwd: home, input: 'Label the session' }).stdout, 'OpenCode verdict from acme/mine-1');
+  const label = () => backend.spawn({ cli: 'opencode', cwd: home, input: 'Label the session' }).stdout;
+  await t.test('labels without a config file', (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    assert.equal(label(), 'OpenCode verdict from acme/mine-1 [null,null]');
+    assert.deepEqual(log.mock.calls.map(call => call.arguments), []);
+  });
+  for (const file of ['opencode.json', 'opencode.jsonc']) {
+    await t.test('reads comments and trailing commas in ' + file, () => {
+      const path = join(config, 'opencode', file);
+      try {
+        writeFileSync(path, `{
+  // Keep comment markers and commas inside strings.
+  "provider": {"acme":{"name":"Fixture // /* provider, } */",},},
+  /* A block comment */
+  "model": "acme/default",
+  "plugin": ["fixture-plugin",],
+}`);
+        assert.equal(label(), 'OpenCode verdict from acme/mine-1 ["Fixture // /* provider, } */","acme/default"]');
+      } finally {
+        rmSync(path);
+      }
+    });
+  }
+  await t.test('warns and labels with malformed settings', (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    writeFileSync(join(config, 'opencode', 'opencode.json'), '{');
+    assert.equal(label(), 'OpenCode verdict from acme/mine-1 [null,null]');
+    assert.deepEqual(log.mock.calls.map(call => call.arguments), [
+      ['opencode: could not read opencode.json; continuing without copied settings'],
+    ]);
+  });
 });
 
 test('recall and lesson accept both agents and write usage against the right session', () => {
