@@ -836,7 +836,7 @@ activity_size() {
     printf '%s' "$total"
 }
 
-# Run and query the answer with the same isolated OpenCode database and config.
+# Run and query the answer with the same OpenCode data directory and isolated config.
 run_opencode_review() {
     local model="$1" stdout_file="$2" session
     opencode run --standalone --format json -m "$model" --agent sno-review > "$stdout_file" || return
@@ -953,13 +953,14 @@ run_reviewer_once() {
                 SNO_MEMORY_CHILD=1
             if [[ "$REVIEWER" == grok ]]; then
                 mkdir -p -- "$GROK_HOME"
-                cp -- "$source_grok/auth.json" "$source_grok/config.toml" "$GROK_HOME/" || exit 1
+                cp -- "$source_grok/auth.json" "$GROK_HOME/" || exit 1
+                if [[ -f "$source_grok/config.toml" ]]; then
+                    cp -- "$source_grok/config.toml" "$GROK_HOME/" ||
+                        log "[run-adversarial-review] could not copy Grok config.toml; continuing with defaults"
+                fi
                 exec grok --prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory --model "$REVIEWER_MODEL"
             fi
-            mkdir -p -- "$XDG_DATA_HOME/opencode"
-            if [[ -f "$source_data/opencode/opencode.db" ]]; then
-                sqlite3 -readonly "$source_data/opencode/opencode.db" ".backup '$XDG_DATA_HOME/opencode/opencode.db'" || exit 1
-            fi
+            export XDG_DATA_HOME="$source_data"
             export OPENCODE_CONFIG_CONTENT='{"agents":{"sno-review":{"mode":"primary","permissions":[{"action":"*","resource":"*","effect":"deny"}]}}}'
             run_opencode_review "$REVIEWER_MODEL" "$stdout_file"
         ) < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
