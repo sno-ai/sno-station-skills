@@ -221,14 +221,15 @@ function recallCommand(rest: string[]): CommandResult {
     const gemini = installGeminiHooks();
     return { code: Math.max(cursor.code, gemini.code), lines: [...cursor.lines, ...gemini.lines] };
   }
-  if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(agent)) return { code: 2, lines: ['recall: --agent claude-code|codex|hermes|openclaw|cursor|gemini is required'] };
+  if (!['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini', 'grok', 'opencode'].includes(agent)) return { code: 2, lines: ['recall: --agent claude-code|codex|hermes|openclaw|cursor|gemini|grok|opencode is required'] };
   if (agent === 'cursor' || agent === 'gemini') {
     let stdin = '';
     try { stdin = readFileSync(0, 'utf8'); } catch { /* no stdin available */ }
     return (agent === 'cursor' ? cursorRecall : geminiRecall)(storePath(), firstMessage, stdin, listedHeartbeat);
   }
-  let session: string | undefined = opts.session;
-  let cwd: string | undefined = opts.cwd;
+  let session = opts.session || (agent === 'grok' ? process.env.GROK_SESSION_ID
+    : agent === 'opencode' ? process.env.OPENCODE_SESSION_ID : undefined);
+  let cwd = opts.cwd || ((agent === 'grok' || agent === 'opencode') ? process.cwd() : undefined);
   let prompt: string | undefined;
   let hookEvent: string | undefined;
   let source: string | undefined;
@@ -242,7 +243,7 @@ function recallCommand(rest: string[]): CommandResult {
         const fields = isObject(value.extra) ? value.extra : value;
         if (hermesHook && fields.is_first_turn !== true) return { code: 0, lines: [] };
         // The Cursor IDE also runs Claude-format hooks, with its own input; the Cursor entries own Cursor.
-        if (agent === 'claude-code' && 'cursor_version' in value) return { code: 0, lines: [] };
+        if (agent === 'claude-code' && ('cursor_version' in value || process.env.GROK_HOOK_EVENT)) return { code: 0, lines: [] };
         if (!session && typeof value.session_id === 'string') session = value.session_id;
         if (!cwd && typeof value.cwd === 'string') cwd = value.cwd;
         if (typeof value.prompt === 'string') prompt = value.prompt;
@@ -262,8 +263,10 @@ function lessonCommand(rest: string[]): CommandResult {
   const { positional, opts } = parseFlags(rest);
   if (!positional.length) return { code: 2, lines: ['lesson: a lesson id is required'] };
   const agent = opts.agent as Harness | undefined;
-  if (agent && !['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini'].includes(agent)) return { code: 2, lines: ['lesson: --agent must be claude-code, codex, hermes, openclaw, cursor or gemini'] };
-  return lessonDetail(storePath(), positional[0], { session: opts.session, cwd: opts.cwd, agent }, new Date());
+  if (agent && !['claude-code', 'codex', 'hermes', 'openclaw', 'cursor', 'gemini', 'grok', 'opencode'].includes(agent)) return { code: 2, lines: ['lesson: --agent must be claude-code, codex, hermes, openclaw, cursor, gemini, grok or opencode'] };
+  const session = opts.session || (agent === 'grok' ? process.env.GROK_SESSION_ID
+    : agent === 'opencode' ? process.env.OPENCODE_SESSION_ID : undefined);
+  return lessonDetail(storePath(), positional[0], { session, cwd: opts.cwd, agent }, new Date());
 }
 
 export function main(args: string[] = process.argv.slice(2)): number {

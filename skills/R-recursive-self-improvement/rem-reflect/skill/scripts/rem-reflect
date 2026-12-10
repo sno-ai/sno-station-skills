@@ -9,7 +9,8 @@ for cand in \
   "$HOME/.claude/skills/rem-reflect/scripts/rem-reflect.ts" \
   "$HOME/.codex/skills/rem-reflect/scripts/rem-reflect.ts" \
   "$HOME/.agents/skills/rem-reflect/scripts/rem-reflect.ts" \
-  "$HOME/.gemini/skills/rem-reflect/scripts/rem-reflect.ts"; do
+  "$HOME/.gemini/skills/rem-reflect/scripts/rem-reflect.ts" \
+  "${GROK_HOME:-$HOME/.grok}/skills/rem-reflect/scripts/rem-reflect.ts"; do
   if [ -f "$cand" ]; then
     exec node --experimental-strip-types "$cand" "$@"
   fi
