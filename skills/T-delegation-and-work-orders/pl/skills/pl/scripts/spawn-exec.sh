@@ -69,6 +69,10 @@ usage() {
 }
 while [ $# -gt 0 ]; do
   case "$1" in
+    --journey|--repo|--lane|--budget-h|--dispatch|--class|--fence|--callsign|--kind|--resume|--log|--runtime|--addr)
+      [ $# -ge 2 ] || { echo "spawn-exec: $1 needs a value" >&2; exit 2; } ;;
+  esac
+  case "$1" in
     --journey)  journey="$2"; shift 2 ;;
     --repo)     repo="$2"; shift 2 ;;
     --lane)     lane="$2"; shift 2 ;;
