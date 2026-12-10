@@ -566,7 +566,7 @@ EOF
   # (`codex ... | tee log` ends the session). The transcript is captured by tapping the
   # pane from outside instead (tmux pipe-pane, set at launch).
   if [ "$runtime" = opencode ]; then
-    printf '  %q\n' "Read the dispatch at `$log.dispatch` and follow its instructions. Start this dispatch."
+    printf '  %q\n' "Read the dispatch at \`${log}.dispatch\` and follow its instructions. Start this dispatch."
   else
     printf '  "$(cat %q)"\n' "$log.dispatch"
   fi
