@@ -38,7 +38,12 @@ line (`cursor-agent` for Cursor, `agy` or `gemini` for Gemini), logged in.
    (`--gemini-dir`): Antigravity CLI transcripts (`antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl`)
    and Gemini CLI chats (`tmp/*/chats/session-*.jsonl`), and has `agy` judge them, or `gemini` when agy is not
    installed, read-only in plan mode. agy keeps its judging runs among the user's conversations, marked as one-shot
-   runs that later counts skip.
+   runs that later counts skip. `--agent grok` reads Cursor-format transcripts from
+   `$GROK_HOME/agent-host/projects` (default `~/.grok` for `GROK_HOME`), with the same time and tool-output
+   limits as Cursor. `--agent opencode` reads the OpenCode SQLite conversation database under
+   `$XDG_DATA_HOME/opencode` (default `~/.local/share` for `XDG_DATA_HOME`) and needs sqlite3 with JSON support.
+   Both skip marked one-shot conversations and use their own CLI to judge from an empty folder with an
+   isolated home.
 2. Hand the page to the user as printed, headline first, in English: do not translate it or re-word it. Keep every number and the plausible range exactly as
    printed, keep the quotes, and keep the "How to read this" notes. Do not round up, do not add a claim the page
    does not make, and do not say the findings are "real problems" or whose work was wrong: the records hold no

@@ -16,19 +16,21 @@ usage() {
   local status="${1:-2}"
   cat >&"$((status == 0 ? 1 : 2))" <<'USAGE'
 usage: sno catch-report run  [--since 7d|12h|30m|<date>] [--stats FILE] [--findings FILE]
-       sno catch-report self  [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|gemini|both]
+       sno catch-report self  [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|gemini|grok|opencode|both]
                               [--claude-dir DIR] [--codex-dir DIR] [--cursor-dir DIR] [--gemini-dir DIR]
                               [--stats FILE] [--list]
-       sno catch-report brief [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|gemini|both]
+       sno catch-report brief [--since 7d|12h|30m|<date>] [--limit N] [--agent claude|codex|cursor|gemini|grok|opencode|both]
                               [--claude-dir DIR] [--codex-dir DIR] [--cursor-dir DIR] [--gemini-dir DIR]
                               [--stats FILE] [--findings FILE]
 run   reviews started, finished, refused and never finished; mutual-review findings per reviewer model; verdicts;
       findings the owner has ruled on; the five reviews with the most fix-now.
 self  finds the moments where an agent admitted its own error in its own conversation, asks that agent's own
       model whether the agent found it itself or was told, and prints the counts next to the mutual-review
-      numbers; --list also shows each moment with the verdict. It sends short excerpts of your conversations to your own claude, codex, cursor-agent, agy or gemini (at most N, default 30).
+      numbers; --list also shows each moment with the verdict. It sends short excerpts of your conversations to your own claude, codex, cursor-agent, agy, gemini, grok or opencode (at most N, default 30).
       --agent both reads Claude Code and Codex; --agent cursor reads Cursor; --agent gemini reads Gemini
       (Antigravity CLI and Gemini CLI, under --gemini-dir, default ~/.gemini).
+      --agent grok reads GROK_HOME (default ~/.grok); --agent opencode reads the OpenCode database
+      under XDG_DATA_HOME (default ~/.local/share) and needs sqlite3 with JSON support.
 brief runs both measurements and prints one page for the user: the headline (what the two brains caught
       together), the second brain's numbers with the biggest catches quoted, the agents' own catches in their
       own words, and how to read the numbers. Same cost as self. Default cutoff 7d.
@@ -47,6 +49,8 @@ SINCE=7d LIMIT=30 AGENT=both LIST=0
 STATS="$HOME/.local/state/codex-review-stats.jsonl"
 FINDINGS="${FINDINGS_FILE:-$HOME/.local/state/codex-reviews/findings.jsonl}"
 CLAUDE_DIR="$HOME/.claude/projects" CODEX_DIR="$HOME/.codex/sessions" CURSOR_DIR="$HOME/.cursor/projects" GEMINI_DIR="$HOME/.gemini"
+GROK_DIR="${GROK_HOME:-$HOME/.grok}"
+OPENCODE_DB="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db"
 while (( $# )); do
   case "$1" in
     --since) [[ $# -ge 2 ]] || usage; SINCE="$2"; shift 2 ;;
@@ -64,7 +68,7 @@ while (( $# )); do
   esac
 done
 [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]] || { printf 'catch-report: --limit must be a positive number\n' >&2; usage; }
-[[ "$AGENT" =~ ^(claude|codex|cursor|gemini|both)$ ]] || { printf 'catch-report: --agent must be claude, codex, cursor, gemini or both\n' >&2; usage; }
+[[ "$AGENT" =~ ^(claude|codex|cursor|gemini|grok|opencode|both)$ ]] || { printf 'catch-report: --agent must be claude, codex, cursor, gemini, grok, opencode or both\n' >&2; usage; }
 
 # GNU date reads free text with -d. BSD date (macOS) has no -d, so there the same UTC instants come from
 # -v (relative), -j -f (a YYYY-MM-DD[ HH:MM[:SS]] date) and -r (epoch seconds).
@@ -230,6 +234,9 @@ ROWS_GEMINI='
        | . + {ts: $ts})
    end)
   | if (map(select(.k == "U")) | first | .t // "") | test("^(/\\S+\\s+)?\\[sno-oneshot\\]") then empty else .[] end'
+# Grok uses Cursor's message format; unwrap the user query before checking the first prompt.
+ROWS_GROK="$ROWS_CURSOR"' | if .k == "U" then .t |= (capture("<user_query>\\s*(?<q>[\\s\\S]*?)\\s*</user_query>").q // .) else . end'
+SKIP_ONESHOT='if (first(.[] | select(.k == "U") | .t) // "") | startswith("[sno-oneshot]") then empty else . end'
 PICK='
   . as $r
   | def failed_just_before($i): [range([$i - 10, 0] | max; $i)] | reverse
@@ -244,28 +251,65 @@ PICK='
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 : >"$work/all.jsonl"
-sessions_claude=0 sessions_codex=0 sessions_cursor=0 sessions_gemini=0
+sessions_claude=0 sessions_codex=0 sessions_cursor=0 sessions_gemini=0 sessions_grok=0 sessions_opencode=0
 not_read_lines=()
 
 collect() { # <agent> <dir>
-  local agent="$1" dir="$2" f rows
+  local agent="$1" dir="$2" f rows pick="$PICK"
   [[ -d "$dir" ]] || { not_read_lines+=("not read: $agent conversations -> $dir does not exist (use --$agent-dir)"); return 0; }
   local only=() whole=()
   case "$agent" in
     claude) rows="$ROWS_CLAUDE" ;;
     codex) rows="$ROWS_CODEX" ;;
     cursor) rows="$ROWS_CURSOR"; only=(-path '*/agent-transcripts/*') ;;
+    grok) rows="$ROWS_GROK"; only=(-path '*/agent-transcripts/*/*'); pick="$SKIP_ONESHOT | $PICK" ;;
     # Gemini rows need the whole file (-s): steps and messages are rewritten in place.
     gemini) rows="$ROWS_GEMINI"; whole=(-s)
       only=( \( -path '*/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl' -o -path '*/tmp/*/chats/session-*.jsonl' \) ) ;;
   esac
   while IFS= read -r -d '' f; do
-    case "$agent" in claude) sessions_claude=$((sessions_claude + 1)) ;; codex) sessions_codex=$((sessions_codex + 1)) ;; cursor) sessions_cursor=$((sessions_cursor + 1)) ;; gemini) sessions_gemini=$((sessions_gemini + 1)) ;; esac
-    jq -cR 'fromjson? // empty' -- "$f" 2>/dev/null | jq ${whole[@]+"${whole[@]}"} -c --arg failing "$FAILING" "$rows" 2>/dev/null | jq -s -c --arg admit "$ADMIT" --arg admit_zh "$ADMIT_ZH" --arg cut "$cutoff" --argjson per "$PER_SESSION" "$PICK" 2>/dev/null |
+    case "$agent" in claude) sessions_claude=$((sessions_claude + 1)) ;; codex) sessions_codex=$((sessions_codex + 1)) ;; cursor) sessions_cursor=$((sessions_cursor + 1)) ;; gemini) sessions_gemini=$((sessions_gemini + 1)) ;; grok) sessions_grok=$((sessions_grok + 1)) ;; esac
+    jq -cR 'fromjson? // empty' -- "$f" 2>/dev/null | jq ${whole[@]+"${whole[@]}"} -c --arg failing "$FAILING" "$rows" 2>/dev/null | jq -s -c --arg admit "$ADMIT" --arg admit_zh "$ADMIT_ZH" --arg cut "$cutoff" --argjson per "$PER_SESSION" "$pick" 2>/dev/null |
       jq -c --arg agent "$agent" --arg file "$f" '. + {agent: $agent, file: $file}' >>"$work/all.jsonl" || true
   # The UTC suffix: BSD find (macOS) cannot read the T form and silently matches wrongly, and GNU find
   # would otherwise read the time as local.
   done < <(find "$dir" -type f ${only[@]+"${only[@]}"} -name '*.jsonl' -newermt "$cutoff_day ${cutoff#*T} UTC" -size -60M -print0 2>/dev/null | sort -z)
+}
+collect_opencode() {
+  local rows cutoff_ms
+  if [[ ! -r "$OPENCODE_DB" ]] || ! command -v sqlite3 >/dev/null; then
+    not_read_lines+=("not read: opencode conversations -> need sqlite3 and a readable $OPENCODE_DB")
+    return
+  fi
+  cutoff_ms="$(utc_epoch "$cutoff")000"
+  if ! rows="$(sqlite3 -readonly -json "$OPENCODE_DB" "
+    WITH recent AS (
+      SELECT DISTINCT session_id FROM session_message WHERE time_created >= $cutoff_ms
+    )
+    SELECT m.session_id AS session, m.type AS kind, p.type AS part,
+      strftime('%Y-%m-%dT%H:%M:%S', m.time_created / 1000, 'unixepoch') AS ts,
+      COALESCE(p.data, m.data) AS body
+    FROM recent JOIN session_message m USING(session_id)
+    LEFT JOIN session_part p ON p.message_id = m.id AND m.type = 'assistant'
+    WHERE m.type IN ('user', 'assistant')
+    ORDER BY m.session_id, m.seq, p.ordinal;
+  ")"; then
+    not_read_lines+=("not read: opencode conversations -> could not query $OPENCODE_DB")
+    return
+  fi
+  [[ -n "$rows" ]] || return 0
+  sessions_opencode="$(jq 'group_by(.session) | length' <<<"$rows")"
+  jq -c --arg failing "$FAILING" --arg cut "$cutoff" --arg admit "$ADMIT" --arg admit_zh "$ADMIT_ZH" --argjson per "$PER_SESSION" '
+    group_by(.session)[] | .[0].session as $session
+    | map(.ts as $ts | (.body | fromjson) as $d
+        | if .kind == "user" then {k: "U", t: ($d.text // "")}
+          elif .part == "text" then {k: "A", t: $d.text}
+          elif .part == "tool" then
+            ($d.state.output // $d.state.error // "" | tostring) as $t
+            | if $d.state.status == "error" or ($t | test($failing; "i")) then {k: "F", t: $t[:300]} else {k: "T"} end
+          else empty end | . + {ts: $ts})
+    | '"$SKIP_ONESHOT | $PICK"' | . + {agent: "opencode", file: $session}
+  ' <<<"$rows" >>"$work/all.jsonl"
 }
 case "$AGENT" in
   both) collect claude "$CLAUDE_DIR"; collect codex "$CODEX_DIR" ;;
@@ -273,6 +317,8 @@ case "$AGENT" in
   codex) collect codex "$CODEX_DIR" ;;
   cursor) collect cursor "$CURSOR_DIR" ;;
   gemini) collect gemini "$GEMINI_DIR" ;;
+  grok) collect grok "$GROK_DIR/agent-host/projects" ;;
+  opencode) collect_opencode ;;
 esac
 total_cands="$(grep -c . "$work/all.jsonl" || true)"
 # Too many to judge: take LIMIT candidates spaced evenly over the whole list, so every conversation and both
@@ -332,6 +378,37 @@ NONE: anything else: routine progress (starting the next step, checking that som
         SNO_MEMORY_CHILD=1 GEMINI_CLI_HOME="$home" timeout 180 gemini -p ' ' -o json --skip-trust --approval-mode plan 2>/dev/null |
         jq -r '.response // empty' 2>/dev/null || true)"
     fi
+  elif [[ "$agent" == grok ]]; then
+    local home="$work/grok-home.$i" cwd="$work/grok-cwd.$i" prompt_file="$work/grok-prompt.$i"
+    mkdir -p "$home/.grok" "$cwd"
+    for config in auth.json config.toml; do
+      [[ ! -f "$GROK_DIR/$config" ]] || cp -- "$GROK_DIR/$config" "$home/.grok/"
+    done
+    printf '[sno-oneshot] %s' "$prompt" >"$prompt_file"
+    out="$(cd -- "$cwd" && HOME="$home" GROK_HOME="$home/.grok" XDG_CONFIG_HOME="$home/config" \
+      XDG_DATA_HOME="$home/data" XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache" SNO_MEMORY_CHILD=1 \
+      timeout 180 grok --prompt-file "$prompt_file" --output-format json --permission-mode plan --no-memory |
+      jq -r '.result // empty' || true)"
+  elif [[ "$agent" == opencode ]]; then
+    local home="$work/opencode-home.$i" cwd="$work/opencode-cwd.$i" db="$work/opencode-home.$i/data/opencode/opencode.db" model
+    # Without a model OpenCode spends minutes loading installed skills, so the judge uses the person's own default.
+    model="$(jq -r '.model // empty' "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json" 2>/dev/null)"
+    if [[ -z "$model" ]]; then
+      printf 'catch-report: no default model in OpenCode settings (opencode.json "model"); OpenCode moments not judged\n' >&2
+      printf 'FAILED\n' >"$work/verdict.$i"
+      return
+    fi
+    mkdir -p "$home/data/opencode" "$cwd"
+    if ! sqlite3 -readonly "$OPENCODE_DB" ".backup '$db'"; then
+      printf 'FAILED\n' >"$work/verdict.$i"
+      return
+    fi
+    out="$(cd -- "$cwd" && printf '[sno-oneshot] %s' "$prompt" |
+      HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_STATE_HOME="$home/state" \
+      XDG_CACHE_HOME="$home/cache" OPENCODE_DB="$db" OPENCODE_CONFIG_DIR="$home/config/opencode" \
+      OPENCODE_CONFIG_CONTENT='{"agents":{"sno-review":{"mode":"primary","permissions":[{"action":"*","resource":"*","effect":"deny"}]}}}' \
+      timeout 180 opencode run --standalone --format json -m "$model" --agent sno-review |
+      jq -r 'select(.type == "text") | .part.text' || true)"
   elif [[ "$agent" == cursor ]]; then
     # cursor-agent has no flag to leave no session behind, so it runs with a throwaway home (removed with $work)
     # that holds only its login and install and fires none of the user's Cursor hooks, from an empty folder.
@@ -401,7 +478,11 @@ if [[ "$mode" == self ]]; then
   do_self
   for l in ${not_read_lines[@]+"${not_read_lines[@]}"}; do printf '%s\n' "$l"; done
   printf 'Self-check since %s UTC\n' "$cutoff"
-  printf 'Looked at: %s sessions (claude %s, codex %s, cursor %s, gemini %s)\n' "$((sessions_claude + sessions_codex + sessions_cursor + sessions_gemini))" "$sessions_claude" "$sessions_codex" "$sessions_cursor" "$sessions_gemini"
+  printf 'Looked at: %s sessions (claude %s, codex %s, cursor %s, gemini %s)\n' "$((sessions_claude + sessions_codex + sessions_cursor + sessions_gemini + sessions_grok + sessions_opencode))" "$sessions_claude" "$sessions_codex" "$sessions_cursor" "$sessions_gemini"
+  case "$AGENT" in
+    grok) printf 'Grok sessions: %s (no tool output or per-message times).\n' "$sessions_grok" ;;
+    opencode) printf 'OpenCode sessions: %s.\n' "$sessions_opencode" ;;
+  esac
   (( sessions_cursor == 0 )) || printf '%s\n' "Cursor conversations carry no per-message times: every moment of a Cursor conversation updated in this period is counted, including its older history."
   for a in "${!missing_agents[@]}"; do cmd="$a"; [[ "$a" != cursor ]] || cmd=cursor-agent; [[ "$a" != gemini ]] || cmd='agy or gemini'; printf 'not judged: %s -> the %s command is not installed, so its moments cannot be judged\n' "$a" "$cmd"; done
   printf 'Candidate moments (an agent reacting to a failure or admitting an error): %s; judged: %s%s\n' "$total_cands" "$judged_n" "$( (( total_cands > LIMIT )) && printf ' (limit %s)' "$LIMIT" || true)"
@@ -520,4 +601,4 @@ printf -- "- Must-fix means the reviewing model's own label for a problem caused
 printf -- '- The self-check counts moments, not distinct bugs: one mistake can show up in several things an agent said. It counts what an agent said out loud after a failure or in a known admission, as judged by its own model; quiet fixes are not seen and the model can be wrong. Check any number with: sno catch-report self --since %s --list\n' "$SINCE"
 (( sessions_cursor == 0 )) || printf -- '- %s\n' "Cursor conversations carry no per-message times: every moment of a Cursor conversation updated in this period is counted, including its older history."
 printf -- '- The records do not say who wrote the code; %s of %s new findings are still undecided, so nobody has ruled them real or false.\n' "$unrul" "$fnew"
-printf 'Read from %s conversations and %s reviews on this machine.\n' "$((sessions_claude + sessions_codex + sessions_cursor + sessions_gemini))" "${reviews:-0}"
+printf 'Read from %s conversations and %s reviews on this machine.\n' "$((sessions_claude + sessions_codex + sessions_cursor + sessions_gemini + sessions_grok + sessions_opencode))" "${reviews:-0}"
