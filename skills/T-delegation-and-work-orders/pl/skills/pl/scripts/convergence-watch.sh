@@ -44,19 +44,19 @@ journey="" remaining="" note="" class="" cycle=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --journey)
-      [ $# -ge 2 ] || { printf 'convergence-watch: %s needs a value\n' "$1" >&2; exit 64; }
+      [ $# -ge 2 ] || { echo "convergence-watch: --journey needs a value" >&2; exit 64; }
       journey="$2"; shift 2 ;;
     --remaining)
-      [ $# -ge 2 ] || { printf 'convergence-watch: %s needs a value\n' "$1" >&2; exit 64; }
+      [ $# -ge 2 ] || { echo "convergence-watch: --remaining needs a value" >&2; exit 64; }
       remaining="$2"; shift 2 ;;
     --note)
-      [ $# -ge 2 ] || { printf 'convergence-watch: %s needs a value\n' "$1" >&2; exit 64; }
+      [ $# -ge 2 ] || { echo "convergence-watch: --note needs a value" >&2; exit 64; }
       note="$2"; shift 2 ;;
     --class)
-      [ $# -ge 2 ] || { printf 'convergence-watch: %s needs a value\n' "$1" >&2; exit 64; }
+      [ $# -ge 2 ] || { echo "convergence-watch: --class needs a value" >&2; exit 64; }
       class="$2"; shift 2 ;;
     --cycle)
-      [ $# -ge 2 ] || { printf 'convergence-watch: %s needs a value\n' "$1" >&2; exit 64; }
+      [ $# -ge 2 ] || { echo "convergence-watch: --cycle needs a value" >&2; exit 64; }
       cycle="$2"; shift 2 ;;
     *) echo "convergence-watch: unknown arg $1" >&2; exit 64 ;;
   esac
