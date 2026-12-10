@@ -302,6 +302,52 @@ status="$(PATH="$root/sys:/usr/bin:/bin" "$command_path" self --since 2026-09-20
 grep -q '^not judged: gemini -> the agy or gemini command is not installed' "$root/out" || fail 'with neither agy nor gemini installed, both commands are named'
 ok '--agent gemini reads Gemini conversations and judges them with agy, else Gemini CLI'
 
+# Real conversation formats, with only the external adjudicator replaced.
+mkdir -p "$root/grok/agent-host/projects/demo/agent-transcripts/"{g1,internal} "$root/data/opencode"
+{
+  cr user $'<user_query>\nfix imports\n</user_query>'
+  cr assistant 'My mistake: my earlier edit broke the Grok import.'
+} >"$root/grok/agent-host/projects/demo/agent-transcripts/g1/g1.jsonl"
+{
+  cr user $'<user_query>\n[sno-oneshot] review a patch\n</user_query>'
+  cr assistant 'My mistake: an internal answer must not count.'
+} >"$root/grok/agent-host/projects/demo/agent-transcripts/internal/internal.jsonl"
+cat >"$root/bin/grok" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" == --prompt-file && "$*" == *'--permission-mode plan --no-memory' ]] || exit 1
+grep -q '^\[sno-oneshot\]' "$2" || exit 1
+printf '{"result":"SELF","modelUsage":{"grok-4.7":{}}}\n'
+SH
+cat >"$root/bin/opencode" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == 'run --standalone --format json -m acme/judge-1 --agent sno-review' ]] || exit 1
+grep '^\[sno-oneshot\]' >/dev/null || exit 1
+printf '{"type":"text","part":{"text":"SELF"}}\n'
+SH
+chmod +x "$root/bin/grok" "$root/bin/opencode"
+mkdir -p "$root/.config/opencode"
+printf '{"model":"acme/judge-1"}\n' >"$root/.config/opencode/opencode.json"
+sqlite3 "$root/data/opencode/opencode.db" <<'SQL'
+CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INT, time_created INT, data TEXT);
+CREATE TABLE session_part(message_id TEXT, ordinal INT, type TEXT, data TEXT);
+INSERT INTO session_message VALUES
+  ('u1','ses_demo','user',1,1796301000000,'{"text":"fix imports"}'),
+  ('a1','ses_demo','assistant',2,1796301001000,'{}'),
+  ('u2','ses_internal','user',1,1796301000000,'{"text":"[sno-oneshot] run a review"}'),
+  ('a2','ses_internal','assistant',2,1796301001000,'{}');
+INSERT INTO session_part VALUES
+  ('a1',0,'text','{"text":"My mistake: my earlier edit broke the OpenCode import."}'),
+  ('a2',0,'text','{"text":"My mistake: an internal answer must not count."}');
+SQL
+status="$(GROK_HOME="$root/grok" HOME="$root" run self --agent grok --since 2026-09-20 --list --stats "$root/stats.jsonl")"
+[[ "$status" == 0 ]] && has 'found by the agent itself: 1' &&
+  has 'SELF  grok  g1.jsonl: My mistake: my earlier edit broke the Grok import.' || fail 'counts the real Grok transcript and skips the one-shot'
+ok 'Grok self-check counts a judged moment'
+status="$(XDG_DATA_HOME="$root/data" HOME="$root" run self --agent opencode --since 2026-09-20 --list --stats "$root/stats.jsonl")"
+[[ "$status" == 0 ]] && has 'found by the agent itself: 1' &&
+  has 'SELF  opencode  ses_demo: My mistake: my earlier edit broke the OpenCode import.' || fail 'counts the real OpenCode database and skips the one-shot'
+ok 'OpenCode self-check counts a judged moment'
+
 # many candidates (far more than a pipe buffer) with a small limit: the report must still print
 mkdir -p "$root/big/proj"
 long="My mistake: I introduced a bug in the handler here. $(printf 'detail %.0s' $(seq 1 60))"
