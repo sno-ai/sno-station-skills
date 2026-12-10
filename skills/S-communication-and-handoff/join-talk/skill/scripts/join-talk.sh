@@ -62,10 +62,17 @@ if [[ -n "${CODEX_THREAD_ID:-}" ]] && terminal_info="$(sno reach terminal-info 2
   codex_handle="$(jq -r '.handle | strings | select(startswith("codex:"))' <<<"$terminal_info")"
 fi
 
+# Grok's headless runs inherit their caller's pane and report Cursor variables.
+# OpenCode registers its session through Reach, even when the same pane opens another session.
+opencode_session="${OPENCODE_SESSION_ID:-}"
+if [[ -z "$codex_handle" && -n "${GROK_AGENT:-}" && "${GROK_AGENT_HOST_RUN_KIND:-}" == headless ]]; then
+  die 3 'headless Grok has no window of its own; join from an interactive Grok window'
+fi
+
 # A Claude Code background session runs in a process the Claude service started. The terminal
 # variables it carries belong to the terminal it was started or forked from, not to the window
 # showing it, so a wake sent there lands in another conversation.
-if [[ -z "$codex_handle" && -n "${CLAUDECODE:-}" ]] && command -v claude >/dev/null; then
+if [[ -z "$codex_handle$opencode_session" && -z "${GROK_AGENT:-}" && -n "${CLAUDECODE:-}" ]] && command -v claude >/dev/null; then
   ancestors=' '
   pid=$$
   while ((pid > 1)); do
@@ -85,6 +92,11 @@ if [[ -n "$codex_handle" ]]; then
   identity="terminal:$codex_handle"
   reach_channel='terminal'
   reach_handle="$codex_handle"
+elif [[ -n "$opencode_session" ]]; then
+  [[ -n "${TMUX_PANE:-}" ]] || die 3 'OpenCode needs its own tmux window to join Reach'
+  identity="opencode:$opencode_session"
+  reach_channel='tmux'
+  reach_handle="$TMUX_PANE"
 elif [[ -n "${TMUX_PANE:-}" ]]; then
   identity="tmux-pane:${TMUX_PANE}"
   reach_channel='tmux'
@@ -94,7 +106,7 @@ elif [[ -z "${TMUX:-}" && -n "${ORCA_TAB_ID:-}" ]]; then
   reach_channel='orca'
   reach_handle="${ORCA_TERMINAL_HANDLE:-}"
   [[ -n "$reach_handle" ]] || die 3 'under Orca but ORCA_TERMINAL_HANDLE is empty: Reach cannot address this terminal'
-elif [[ -n "${CURSOR_CONVERSATION_ID:-}" && -z "${CURSOR_INVOKED_AS:-}" ]]; then
+elif [[ -n "${CURSOR_CONVERSATION_ID:-}" && -z "${CURSOR_INVOKED_AS:-}${GROK_AGENT:-}" ]]; then
   # A Cursor IDE chat has no terminal; Reach delivers to it through the chat's conversation id.
   identity="cursor-ide:${CURSOR_CONVERSATION_ID}"
   reach_channel='cursor-ide'
@@ -119,7 +131,7 @@ call_name="$(printf '%s' "$name" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=
 # Same terminal, same seat: rerunning is a no-op. Another live terminal holding the derived
 # address gets out of the way with a numeric suffix.
 seat_identity() {
-  jq -r '.identity | "\(.kind):\(.value)"' "$STATE_ROOT/$1/reachable.json" 2>/dev/null || true
+  jq -r 'if .harness == "opencode" and .opencode_session then "opencode:\(.opencode_session)" else .identity | "\(.kind):\(.value)" end' "$STATE_ROOT/$1/reachable.json" 2>/dev/null || true
 }
 
 # One call name at a time chooses, initializes and registers, so two terminals joining together
