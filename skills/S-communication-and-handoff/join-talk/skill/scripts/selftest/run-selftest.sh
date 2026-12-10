@@ -30,8 +30,10 @@ if [[ "$*" == 'reach terminal-info' && -n "${JOIN_SELFTEST_CODEX_HANDLE:-}" ]]; 
   jq -nc --arg handle "$JOIN_SELFTEST_CODEX_HANDLE" '{handle:$handle,identity:$handle}'
 elif [[ "$*" == 'reach terminal-info' && -n "${SNO_REACH_TERMINAL_SOCKET:-}" ]]; then
   jq -nc --arg handle "relay:$SNO_REACH_TERMINAL_SOCKET" '{handle:$handle,identity:$handle}'
-elif [[ "$*" == "reach register --as my-repo-v2.agent@$(hostname | tr '[:upper:]' '[:lower:]') --channel tmux --handle %7" ]]; then
-  printf 'opencode session %s\n' "${OPENCODE_SESSION_ID:-}" >>"$JOIN_SELFTEST_LOG"
+elif [[ "$*" == 'reach --version' ]]; then
+  printf '%s\n' "${JOIN_SELFTEST_REACH_VERSION:-2.6.0}"
+elif [[ "$*" == 'reach register '* && -n "${OPENCODE_SESSION_ID:-}" ]]; then
+  printf 'opencode session %s\n' "$OPENCODE_SESSION_ID" >>"$JOIN_SELFTEST_LOG"
 fi
 EOF
 chmod +x "$FAKE_HOME/bin/sno"
@@ -247,6 +249,25 @@ out="$(cd "$REPO" && env -i HOME="$FAKE_HOME" PATH="$FAKE_HOME/bin:$PATH" JOIN_S
 [[ "$out" == "joined my-repo-v2.agent@$host" ]] || fail "OpenCode Orca: stdout was $out"
 grep -Fxq "sno reach register --as my-repo-v2.agent@$host --channel orca --handle term_open" "$LOG" ||
   fail 'OpenCode registration did not use its Orca terminal'
+grep -Fxq 'opencode session ses_window123' "$LOG" ||
+  fail 'OpenCode Orca registration did not bind the session'
+
+: >"$LOG"
+rc=0
+(cd "$REPO" && env -i HOME="$FAKE_HOME" PATH="$FAKE_HOME/bin:$PATH" JOIN_SELFTEST_LOG="$LOG" \
+  OPENCODE=1 OPENCODE_SESSION_ID=ses_window123 bash "$JOIN" 2>"$WORK/opencode-detached.err") || rc=$?
+[[ $rc -eq 3 && ! -s "$LOG" ]] &&
+  grep -Fxq 'join: OpenCode needs its own tmux or Orca window to join Reach' "$WORK/opencode-detached.err" ||
+  fail 'OpenCode without tmux or Orca was not refused with the expected message'
+
+: >"$LOG"
+rc=0
+(cd "$REPO" && env -i HOME="$FAKE_HOME" PATH="$FAKE_HOME/bin:$PATH" JOIN_SELFTEST_LOG="$LOG" \
+  OPENCODE=1 OPENCODE_SESSION_ID=ses_window123 ORCA_TAB_ID=tab-open ORCA_TERMINAL_HANDLE=term_open \
+  JOIN_SELFTEST_REACH_VERSION=2.5.7 bash "$JOIN" 2>"$WORK/opencode-old-reach.err") || rc=$?
+[[ $rc -eq 3 ]] && ! grep -Eq '^sno reach (init|register) ' "$LOG" &&
+  grep -Fxq 'join: OpenCode in Orca needs Reach 2.6 or later with Orca support; update Reach or join from tmux' "$WORK/opencode-old-reach.err" ||
+  fail 'OpenCode in Orca was not refused before seat initialization on Reach 2.5.7'
 
 # A headless Grok tool inherits its caller's window and Cursor markers.
 : >"$LOG"
