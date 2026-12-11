@@ -201,7 +201,7 @@ cmd_release() {
   local journey="" force=0
   while [ $# -gt 0 ]; do
     case "$1" in
-      --journey) journey="$(sane "$2")"; shift 2 ;;
+      --journey) [ $# -ge 2 ] || { echo "callsign: --journey needs a value" >&2; exit 2; }; journey="$(sane "$2")"; shift 2 ;;
       --force)   force=1; shift ;;
       *) echo "callsign: unknown release arg $1" >&2; exit 2 ;;
     esac
