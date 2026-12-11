@@ -42,7 +42,9 @@ git_repos=()
 git_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --repo) repo_filter="$2"; shift 2 ;;
+    --repo)
+      [ $# -ge 2 ] || { echo "roster: --repo needs a value" >&2; exit 2; }
+      repo_filter="$2"; shift 2 ;;
     --git)
       [ $# -ge 2 ] || { echo "roster: --git needs a repo path" >&2; exit 2; }
       [ -d "$2" ] || { echo "roster: --git path is not a directory: $2" >&2; exit 2; }
