@@ -101,3 +101,18 @@ if [[ $status != 64 || -s "$tmp/stdout" ||
 fi
 ((claim_failed == 0)) || exit 1
 printf 'cos-claim: help and unknown-verb checks pass\n'
+
+sentinel="$HERE/../exec-sentinel.sh"
+sentinel_failed=0
+for flag in --log --repo --pl --cos --work --stall-min --tick-secs --from; do
+    status=0
+    PATH="$tmp" "$BASH" "$sentinel" "$flag" >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+    if [[ $status != 64 || -s "$tmp/stdout" ]] ||
+        ! cmp -s - "$tmp/stderr" <<< "exec-sentinel: $flag needs a value"; then
+        printf 'exec-sentinel %s: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$flag" "$status" "$(<"$tmp/stdout")" "$(<"$tmp/stderr")" >&2
+        sentinel_failed=1
+    fi
+done
+((sentinel_failed == 0)) || exit 1
+printf 'exec-sentinel: missing-value checks pass\n'
