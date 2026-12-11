@@ -264,4 +264,16 @@ for flag in --log --repo --pl --cos --journey --stall-min --tick-secs --from; do
     fi
 done
 
+for flag in --journey --repo --kind --session --label; do
+    status=0
+    HOME="$test_dir/home" bash "$callsign" claim "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "callsign: $flag needs a value"; then
+        printf 'callsign.sh claim %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 printf 'pl rule contract passed\n'
