@@ -289,6 +289,18 @@ for flag in --journey --repo --lane --budget-h --dispatch --class --fence --call
     fi
 done
 
+for flag in --journey; do
+    status=0
+    HOME="$test_dir/home" bash "$callsign" title working name "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "callsign: $flag needs a value"; then
+        printf 'callsign.sh title %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 for flag in --spawn-id --term-after --kill-after --events; do
     status=0
     HOME="$test_dir/home" bash "$selftest_dir/../executor-wall.sh" "$flag" \
