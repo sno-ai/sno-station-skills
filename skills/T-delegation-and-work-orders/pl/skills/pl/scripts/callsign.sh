@@ -233,8 +233,8 @@ cmd_transfer() {
   local from="" to=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --from) from="$(sane "$2")"; shift 2 ;;
-      --to)   to="$(sane "$2")";   shift 2 ;;
+      --from) [ $# -ge 2 ] || { echo "callsign: --from needs a value" >&2; exit 2; }; from="$(sane "$2")"; shift 2 ;;
+      --to)   [ $# -ge 2 ] || { echo "callsign: --to needs a value" >&2; exit 2; }; to="$(sane "$2")";   shift 2 ;;
       *) echo "callsign: unknown transfer arg $1" >&2; exit 2 ;;
     esac
   done
