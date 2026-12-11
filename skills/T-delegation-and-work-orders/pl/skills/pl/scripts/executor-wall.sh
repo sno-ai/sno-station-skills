@@ -14,14 +14,18 @@ events=''
 cleanup_now=0
 while (($#)); do
     case "$1" in
-        --spawn-id|--term-after|--kill-after|--events)
-            (($# >= 2)) || { printf 'executor-wall: %s needs a value\n' "$1" >&2; exit 2; } ;;
-    esac
-    case "$1" in
-        --spawn-id) spawn_id="${2:-}"; shift 2 ;;
-        --term-after) term_after="${2:-}"; shift 2 ;;
-        --kill-after) kill_after="${2:-}"; shift 2 ;;
-        --events) events="${2:-}"; shift 2 ;;
+        --spawn-id)
+            [ $# -ge 2 ] || { printf 'executor-wall: --spawn-id needs a value\n' >&2; exit 2; }
+            spawn_id="${2:-}"; shift 2 ;;
+        --term-after)
+            [ $# -ge 2 ] || { printf 'executor-wall: --term-after needs a value\n' >&2; exit 2; }
+            term_after="${2:-}"; shift 2 ;;
+        --kill-after)
+            [ $# -ge 2 ] || { printf 'executor-wall: --kill-after needs a value\n' >&2; exit 2; }
+            kill_after="${2:-}"; shift 2 ;;
+        --events)
+            [ $# -ge 2 ] || { printf 'executor-wall: --events needs a value\n' >&2; exit 2; }
+            events="${2:-}"; shift 2 ;;
         --cleanup-now) cleanup_now=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'executor-wall: unknown argument: %s\n' "$1" >&2; exit 2 ;;
