@@ -202,18 +202,6 @@ for flag in --journey --grace-mins --stall-mins --max-hours --gpus --tick-secs; 
     fi
 done
 
-for flag in --journey --repo --lane --budget-h --dispatch --class --fence --callsign --kind --resume --log --runtime --addr; do
-    status=0
-    HOME="$test_dir/home" bash "$selftest_dir/../spawn-exec.sh" "$flag" \
-        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
-    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
-        ! cmp -s - "$test_dir/stderr" <<< "spawn-exec: $flag needs a value"; then
-        printf 'spawn-exec.sh %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
-        cat -- "$test_dir/stderr" >&2
-        exit 1
-    fi
-done
-
 for flag in --callsign --pid --checkout --runtime --session-file --stale-seconds; do
     status=0
     HOME="$test_dir/home" bash "$selftest_dir/../exec-state.sh" "$flag" \
@@ -283,6 +271,19 @@ for flag in --journey --repo --kind --session --label; do
     if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
         ! cmp -s - "$test_dir/stderr" <<< "callsign: $flag needs a value"; then
         printf 'callsign.sh claim %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
+for flag in --journey --repo --lane --budget-h --dispatch --class --fence --callsign \
+    --kind --resume --log --runtime --addr; do
+    status=0
+    HOME="$test_dir/home" bash "$selftest_dir/../spawn-exec.sh" "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "spawn-exec: $flag needs a value"; then
+        printf 'spawn-exec.sh %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
         cat -- "$test_dir/stderr" >&2
         exit 1
     fi
