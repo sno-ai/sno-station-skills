@@ -1,6 +1,6 @@
 ---
 name: subscription-quota-check
-description: "Read remaining Claude Code and Codex subscription quota without spending it. Use when the user asks or after a vendor rejects work for quota; a caller such as rotate-agent may also arm a scheduled read on purpose. Never poll on your own; after a `wait` verdict, pass the reset wait to `sno heartbeat` and re-read once when it ends."
+description: "Read the remaining subscription quota for the six routed agents (claude-code, codex, agy, grok, hermes, opencode) without spending it and use `--pick` to list candidates in routing-table order. Use when the user asks, after a vendor rejects work for quota, or when a caller such as rotate-agent deliberately schedules a read, with no polling on your own and one re-read after `sno heartbeat` waits for the reset on a `wait` verdict."
 requires:
   programs:
     - {name: subscription-quota-check, min_version: "1.0"}
@@ -54,6 +54,13 @@ else. A vendor whose CLI is not on PATH is reported as `unknown` for that vendor
 One run is ~8 s: about 1 s for Codex, and ~7 s for Claude because its structured answer is
 also checked for staleness against the Claude CLI's own text `/usage` report, the only place
 that says when the numbers are last-known rather than current.
+
+## Routing
+
+`--pick handoff`, `--pick review` and `--pick pair` return ordered candidates from
+`${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml`. The routed ids are `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode`.
+Review and pair require a different vendor. Handoff may stay on the same vendor.
+Without a routing file, Codex and Claude Code have equal weight.
 
 ## What comes back
 

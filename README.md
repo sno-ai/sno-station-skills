@@ -6,7 +6,7 @@
 
 **Your AI agents are brilliant new hires with no colleagues. These skills give them the habits of a team that has shipped before.** One agent builds and a different one reviews. Before one runs out of quota, it writes a handover and another picks up from the exact commit. Nobody gets to say "done" without a real run to prove it. And every night they look back at the day, and propose new rules for you to approve.
 
-Works with **Claude Code, Codex, Cursor and Hermes Agent**, and OpenClaw too. Each skill installs fully where the agent can run it, in a reduced form where it cannot.
+Works with **Claude Code, Codex, Antigravity, Grok Build, OpenCode and Hermes Agent**, and Cursor and OpenClaw too. Each skill installs fully where the agent can run it, in a reduced form where it cannot.
 
 Every skill is plain text you can read, copy and change. These are the skills [Sno Station](https://github.com/sno-ai/sno-station) installs into the agents you already run, and the ones we use every day to build it.
 
@@ -14,7 +14,7 @@ Every skill is plain text you can read, copy and change. These are the skills [S
 [![latest release](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](LICENSE)
 ![self-tested before every release](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
-![agents Claude Code, Codex, Cursor, Hermes, OpenClaw](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-f0a04b.svg?labelColor=3b3b3b)
+![agents Claude Code, Codex, Antigravity, Grok, OpenCode, Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
 
 To get every skill, tell your agent:
 
@@ -42,7 +42,7 @@ You keep working exactly as before, in whichever agent you like. Then:
    vendor reads it cold, reports what would break in real use, and the author fixes the root
    cause, round after round, until the review comes back clean.
 2. **You start a long run before bed.** Say "arm rotate-agent". If the working agent's quota
-   drops to the threshold overnight, it hands the task to a fresh agent from the other vendor,
+   drops to the threshold overnight, it hands the task to an available agent in routing-table order,
    with the brief verified before a single file is touched.
 3. **You want it done at a set time.** Say the time: "check the build tomorrow at 9", or
    "write the report every morning at 7". An agent starts at that time and does it, with the
@@ -75,13 +75,14 @@ out work with a written definition of done, a one-page brief when you come back,
 retrospective every night that turns this week's mistakes into next week's rules.
 
 **Two agents, different roles.** One agent carries out your task. The other reviews the result
-against your requirements. Claude Code, Codex, Cursor or Hermes Agent can take either role. When both are installed,
-the review runs in the other one, in a fresh session with none of the author's conversation.
+against your requirements. Claude Code, Codex, Antigravity, Grok Build, Hermes Agent or OpenCode can take
+either role, and one file, the routing table, says who checks whose work. The review always runs on a model
+from another vendor, in a fresh session with none of the author's conversation.
 The agents exchange findings and corrections between themselves.
 
 **Work that finishes while you sleep.** Arm it before bed, and when the working agent's
-subscription runs low it writes a handover brief while it still can, wakes an agent from the
-other vendor, and hands the task over with the exact commit to continue from. Your build does not care which vendor finished it.
+subscription runs low it writes a handover brief while it still can, wakes an agent selected by the
+routing table, and hands the task over with the exact commit to continue from. Your build does not care which vendor finished it.
 
 **"Done" means proven.** Every task can carry a written list of success checks, each one
 answered pass or fail by a real run. Nothing counts as done because an agent said so.
@@ -101,7 +102,7 @@ fails is not published.
 | What people said this week | What fixes it | Where |
 |---|---|---|
 | “Ran out of my 5-hour limit within 30 minutes.” | Stop sending the biggest model to do everything. Opus plans and reviews; Codex writes the code, called as an agent from the same session. When one subscription runs dry, the other picks the task up from the same memory. | `codex-coder`, `sno reach call` |
-| “Lost 10 hours of overnight work to ‘this model is at capacity’.” | At 2% of its quota the working agent writes a handover brief and wakes the other vendor's agent, which continues from the exact commit. You were asleep. | `rotate-agent` |
+| “Lost 10 hours of overnight work to ‘this model is at capacity’.” | At 2% of its quota the working agent writes a handover brief and wakes the selected agent, which continues from the exact commit. You were asleep. | `rotate-agent` |
 | “1,100 files, 30,000 lines. I don't have the token budget to review their PRs.” | Whoever pushes, reviews first: the author runs a review by the other vendor, in a fresh session that never saw the conversation, and fixes what comes back before anyone else looks. | `peer-review` |
 | “A reviewer subagent checked every commit for two weeks. 86 runs, it stopped exactly one.” | A harness reviewing itself finds nothing real. The reviewer is always a different model in a different harness, with none of the author's chat. | `peer-review` |
 | “Codex never finishes a review.” | Hard caps written into the skill: 3 rounds on code, 5 on a plan, 1 on tests, then it stops and waits for a person. A run that has written nothing for 15 minutes is killed as stalled. | `peer-review`, `codex-coder`, `heartbeat` |
@@ -147,6 +148,40 @@ aside, and one reread by the other sent it back. The record is under
 
 `catch-report` puts numbers on it: how many problems the second agent caught, next to how many
 the agents caught in their own work, kept apart and never added together.
+
+## You decide who checks whose work.
+
+One file, `~/.config/sno/agent-harness-routing.toml`, decides for every agent whom it turns to for a review, a
+pair partner, a second look or a takeover, and in what order. Six agents take part: Claude Code, Codex,
+Antigravity (`agy`), Grok Build (`grok`), Hermes Agent and OpenCode.
+
+```toml
+[agents.claude-code]
+model = "claude-opus-5-5"
+[agents.agy]
+model = "gemini-4-neon-high"                          # Antigravity can also run Claude; tie the one you want
+[agents.grok]
+model = "grok-4.7"
+[agents.opencode]
+model = "openai/gpt-6.1-sol"
+
+[routes]
+default     = [ { codex = 1, claude-code = 1 }, { agy = 2, grok = 1 } ]
+claude-code = [ { agy = 1 }, "default" ]               # Claude asks Antigravity first
+codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
+```
+
+- **Order, share and pins.** A row is tried group by group; inside a group, agents share the work by weight. A
+  row that ends in `"default"` falls through to the default row; one that does not is a fixed pairing.
+- **Quota first.** Every agent's quota is read before it gets work, per model where the vendor counts models
+  separately. No quota, signed out, a timeout or an empty answer all mean the same thing: the next one takes it.
+- **A different vendor, always.** A review, a second look or a pair partner is never from the author's own
+  vendor, judged by the model that actually answered, not the agent's name. When none is left you get one
+  refusal naming every agent and why, never a quiet same-vendor review. A takeover may stay on the same vendor,
+  so quota running out never stops the work.
+- **Models, not just agents.** Each agent is tied to the model you name. Antigravity and Hermes Agent can run several
+  vendors' models, so they take part only once tied to one; OpenCode uses its own configured model if you name none.
+- **No file, no surprise.** Without the file, Codex and Claude Code review each other with equal weight.
 
 ## I yelled at my agent last night. It took notes.
 
@@ -220,7 +255,8 @@ for this project. Check that `sno reach pair --help` works and tell me what is m
 before installing anything else.
 ```
 
-Supported agents for Sno Station: Claude Code, Codex, Cursor, Hermes Agent and OpenClaw. Each skill declares
+Supported agents for Sno Station: Claude Code, Codex, Antigravity, Grok Build, OpenCode, Hermes Agent, Cursor and
+OpenClaw; the first six take part in routing (who reviews and who takes over). Each skill declares
 what it needs from the agent. Setup uses that declaration to install it fully, install it in a reduced
 form, or skip it when the agent cannot run it.
 
@@ -265,7 +301,7 @@ one skill or a small family that installs together. The full index with links is
 
 *Colleagues review each other's work, and nothing counts as done until it passes audit.*
 
-#### [peer-review](skills/J-peer-review-and-audit/peer-review/) — a reviewer from the other vendor, and a fix loop until it is clean
+#### [peer-review](skills/J-peer-review-and-audit/peer-review/) — a reviewer from another vendor, and a fix loop until it is clean
 
 - **Truly independent.** The review runs in a fresh session with none of the author's
   conversation, and only an answer from another model vendor counts. There is no same-vendor
@@ -469,7 +505,7 @@ them. No daemon, no server.
 
 - **Acts while the sender is still alive.** It watches the remaining quota every few minutes and
   hands over at a threshold, not after the refusal, when it is too late to write a brief.
-- **Either direction:** Codex to Claude Code, or Claude Code to Codex.
+- **Routing:** Review and takeover use `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` with `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode`. Takeover may stay on the same vendor.
 - **Bounded:** it fires once, and you can limit how long the watch runs.
 - **A safety net for missed windows:** if the window was missed, `sno rotate-agent-resume`
   starts the replacement from the progress record on disk.
@@ -481,8 +517,8 @@ logged in and tmux.
 
 - **Stops the worst habit:** finding out you are out of quota by making a real call and reading
   the error.
-- **Reads Claude Code and Codex together** in about eight seconds, and tells you when the quota
-  resets.
+- **Reads every routed agent's quota:** Claude Code, Codex, Antigravity, Grok Build, Hermes Agent and
+  OpenCode, and tells you when each one resets. Claude now answers in under a second.
 - **Honest about stale numbers:** it checks whether the reading is current or last-known, and
   says which.
 - **Never polls on its own,** so it never earns a rate limit of its own.
@@ -527,8 +563,8 @@ has to happen at a time you will not be there for.
 - **Argued over before it reaches you.** The reviewer reads the result and the changed files
   and answers with concrete defects or an explicit no-defect result; the two keep exchanging
   fixes and reviews between themselves, and your agent asks the reviewer before calling it clean.
-- **Says what kind of review you got.** Signed in to two vendors, the review comes from the
-  other one. Signed in to one, the pair still runs and tells you the review stayed inside it.
+- **Always two vendors.** The routing table picks the builder and a reviewer from another vendor. When no
+  other vendor is usable, the pair refuses before starting anyone and names each agent and why.
 - **Does not call it clean too early.** A first review with findings is reported as open; no
   third reviewer, and no second pair because the first review had not arrived yet.
 

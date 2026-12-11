@@ -85,7 +85,7 @@ sed_i 's/owner_action/go/g;s/used_pct":null/used_pct":95/g' "$QUOTA_FIXTURES/sen
 : >"$QUOTA_LOG"
 check "healthy sender holds" "HOLD from=hermes remaining=5%" "$(run)"
 check "healthy tick reads no other agent" "1" "$(wc -l <"$QUOTA_LOG" | tr -d ' ')"
-for sender in claude-code codex cursor gemini grok opencode hermes openclaw; do
+for sender in claude-code codex agy grok opencode hermes; do
   check "accepts $sender sender" "HOLD from=$sender" "$(FROM_OVERRIDE="$sender" run)"
 done
 if "$WATCH" --from codex --to claude-code-code --seat sender@host --state "$TMP/x" --cwd "$REPO" --quota-cmd "$FAKE" >/dev/null 2>&1; then rc=0; else rc=$?; fi
@@ -95,35 +95,28 @@ check "real handoff is done until the receiver commits" 'DONE rotated' "$(run)"
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m receiver
 check "receiver progress completes recorded handoff" 'COMPLETE from=hermes to=claude-code' "$(run)"
 check "completion event uses the real receiver agent id" '1' "$(grep -c 'handoff.complete --agent=claude-code ' "$OBSERVE_LOG")"
-# Cursor uses the sender seat and the same ordered candidate mechanism as every agent.
+# A handoff may retain the sender's vendor.
 rm -f "$TMP/watch.state"
-printf '%s\n' '{"ok":true,"agent":"cursor","model":"gpt-test","provider":"openai-codex","vendor":{"verdict":"short_only","tightest_window":{"used_pct":99,"seconds_to_reset":123}}}' >"$QUOTA_FIXTURES/sender.json"
-printf '%s\n' '{"ok":true,"from":{"agent":"cursor","model":"gpt-test","provider":"openai-codex","vendor":"openai","verdict":"short_only"},"candidates":[{"agent":"codex","model":"gpt-test","provider":"openai-codex","vendor":"openai","in_place":false,"verdict":"go"}]}' >"$QUOTA_FIXTURES/pick.json"
+printf '%s\n' '{"ok":true,"agent":"agy","model":"gpt-test","provider":"openai-codex","vendor":{"verdict":"short_only","tightest_window":{"used_pct":98.5,"seconds_to_reset":123}}}' >"$QUOTA_FIXTURES/sender.json"
+printf '%s\n' '{"ok":true,"from":{"agent":"agy","model":"gpt-test","provider":"openai-codex","vendor":"openai","verdict":"short_only"},"candidates":[{"agent":"codex","model":"gpt-test","provider":"openai-codex","vendor":"openai","in_place":false,"verdict":"go"}]}' >"$QUOTA_FIXTURES/pick.json"
 : >"$QUOTA_LOG"
-out=$(FROM_OVERRIDE=cursor run)
-check "a Cursor sender below the threshold requests rotation" 'ROTATE from=cursor seat=sender@host remaining=1%' "$out"
-check "Cursor reads its own seat and then requests candidates" '--agent cursor --seat sender@host --json|--pick handoff --from cursor --seat sender@host --json' "$(paste -sd'|' "$QUOTA_LOG")"
-check "Cursor retains the selected Codex receiver" 'codex' "$(sed 's/.*candidates=//' <<<"$out" | jq -r '.[0].agent')"
-printf '%s\n' '{"ok":true,"from":{"agent":"claude-code","vendor":"anthropic"},"candidates":[{"agent":"cursor","model":"gpt-test","provider":"openai-codex","vendor":"openai","in_place":false,"verdict":"go"}]}' >"$QUOTA_FIXTURES/pick.json"
-out=$(FROM_OVERRIDE=claude-code run)
-check "Claude can choose a Cursor receiver" 'cursor' "$(sed 's/.*candidates=//' <<<"$out" | jq -r '.[0].agent')"
-sed_i 's/used_pct":99/used_pct":98.5/' "$QUOTA_FIXTURES/sender.json"
-out=$(FROM_OVERRIDE=cursor run)
-check "Cursor fractional quota is compared by its whole part" 'ROTATE from=cursor seat=sender@host remaining=2%' "$out"
-# Preflight requires cursor-agent, rather than the IDE launcher.
-PF="$TMP/pfbin"; mkdir -p "$PF"
-cat >"$PF/sno" <<'SNO'
-#!/usr/bin/env bash
-case "$*" in "reach --version") echo 2.1.0 ;; "reach seats --json") echo '{"address":"hand.repo@host"}' ;; *) exit 1 ;; esac
-SNO
-for c in tmux cursor codex; do printf '#!/usr/bin/env bash\nexit 0\n' >"$PF/$c"; done
-chmod +x "$PF"/*
-out=$(PATH="$PF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to cursor --cwd "$REPO" --quota-cmd "$FAKE" || true)
-check "preflight rejects an IDE launcher without the Cursor CLI" 'FAIL receiver-command: cursor is not on PATH' "$(grep -m1 FAIL <<<"$out")"
-: >"$QUOTA_LOG"
-out=$(PATH="$PF:/usr/bin:/bin" "$PREFLIGHT" --from cursor --to codex --cwd "$REPO" --sender hand.repo@host --quota-cmd "$FAKE" || true)
-check "preflight reads Cursor quota for the sender seat" 'OK quota-to|--agent cursor --json --seat hand.repo@host' "$(grep -m1 quota-to <<<"$out")|$(head -n1 "$QUOTA_LOG")"
-# Preflight takes either Gemini command line and spawns the receiver as `sno reach spawn gemini`.
+out=$(FROM_OVERRIDE=agy run) || out="$out (failed)"
+check "agy's fractional quota triggers takeover" 'ROTATE from=agy seat=sender@host remaining=2%' "$out"
+check "agy reads its quota and requests a handoff pick" '--agent agy --seat sender@host --json|--pick handoff --from agy --seat sender@host --json' "$(paste -sd'|' "$QUOTA_LOG")"
+check "takeover retains a same-vendor receiver" 'codex' "$(jq -r '.[0].agent' <<<"${out#*candidates=}" 2>/dev/null)"
+for sender in cursor openclaw gemini; do
+  expected="sender $sender is no longer routed; use claude-code, codex, agy, grok, hermes or opencode"
+  for script in "$WATCH" "$PREFLIGHT"; do
+    : >"$QUOTA_LOG"
+    opts=(--to codex)
+    [[ "$script" != "$WATCH" ]] || opts=(--seat sender@host --state "$TMP/watch.state")
+    rc=0
+    out=$("$script" --from "$sender" "${opts[@]}" --cwd "$REPO" --quota-cmd "$FAKE" 2>&1) || rc=$?
+    check "${script##*/} names the unrouted sender $sender" "2 ${script##*/}: $expected" "$rc $out"
+    check "${script##*/} does not read quota for $sender" '0' "$(wc -l <"$QUOTA_LOG")"
+  done
+done
+# The agy routing id launches the gemini Reach seat kind.
 GF="$TMP/gembin"; mkdir -p "$GF"
 cat >"$GF/sno" <<'SNO'
 #!/usr/bin/env bash
@@ -136,11 +129,11 @@ esac
 SNO
 printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/tmux"; chmod +x "$GF"/*
 export SPAWN_LOG="$TMP/spawn.log"; : >"$SPAWN_LOG"
-out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to gemini --cwd "$REPO" --quota-cmd "$FAKE" || true)
-check "preflight names both Gemini command lines when neither is installed" 'FAIL receiver-command: neither agy nor gemini is on PATH' "$(grep -m1 FAIL <<<"$out")"
+out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to agy --cwd "$REPO" --quota-cmd "$FAKE" || true)
+check "preflight requires the agy executable" 'FAIL receiver-command: agy is not on PATH' "$(grep -m1 FAIL <<<"$out")"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/agy"; chmod +x "$GF/agy"
-out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to gemini --cwd "$REPO" --quota-cmd "$FAKE" || true)
-check "preflight accepts agy for a Gemini receiver and spawns gemini" 'OK receiver-command|reach spawn gemini --as preflight.rotate-agent@' "$(grep -m1 receiver-command <<<"$out")|$(cat "$SPAWN_LOG")"
+out=$(SNO_REACH_STATE_ROOT="$TMP/reach" PATH="$GF:/usr/bin:/bin" "$PREFLIGHT" --from claude-code --to agy --cwd "$REPO" --quota-cmd "$FAKE" || true)
+check "preflight routes agy and spawns the gemini seat kind" 'OK receiver-command|reach spawn gemini --as preflight.rotate-agent@' "$(grep -m1 receiver-command <<<"$out")|$(cat "$SPAWN_LOG")"
 for pair in 'grok opencode' 'opencode grok'; do
   read -r sender receiver <<<"$pair"
   printf '#!/usr/bin/env bash\nexit 0\n' >"$GF/$receiver"; chmod +x "$GF/$receiver"

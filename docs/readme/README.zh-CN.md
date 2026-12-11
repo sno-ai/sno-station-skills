@@ -6,7 +6,7 @@
 
 **你的 AI agent 是个天资过人的新员工，可惜入职第一天就没人带。这套技能，让它们学会一支真刀真枪交付过的团队的做事习惯。** 一个写，另一个来审。额度快见底之前，先把交接单写好，换一个 agent 从同一个 commit 接着干。想说“做完了”？先拿出一次真实运行来。每天夜里，它们还会把白天复个盘，提出新规矩，等你点头才算数。
 
-支持 **Claude Code、Codex、Cursor 和 Hermes Agent**，OpenClaw 也行。agent 跑得动的技能，整套装上；跑不动的，装一个精简版。
+支持 **Claude Code、Codex、Antigravity、Grok Build、OpenCode 和 Hermes Agent**，Cursor 和 OpenClaw 也行。agent 跑得动的技能，整套装上；跑不动的，装一个精简版。
 
 每个技能都是纯文本，能读、能抄、能改。[Sno Station](https://github.com/sno-ai/sno-station) 往你现有的 agent 里装的就是这一套；我们自己天天开发 Sno Station，用的也是它。
 
@@ -14,7 +14,7 @@
 [![最新版本](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
 [![许可证 Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![每个版本发布前都自测过](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
-![支持的 agent：Claude Code、Codex、Cursor、Hermes、OpenClaw](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-f0a04b.svg?labelColor=3b3b3b)
+![支持的 agent：Claude Code、Codex、Antigravity、Grok、OpenCode、Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
 
 想要全部技能，对你的 agent 说一句：
 
@@ -39,7 +39,7 @@ peer-review this
 你照旧干你的活，用哪个 agent 随你。不一样的是下面这些时刻：
 
 1. **改完一段代码，想找人把把关。** 说一句 "peer-review this"。另一家厂商的审查者不带任何前情、从零读起，告诉你真用起来会坏在哪儿；作者从根上修，一轮接一轮，直到审查再也挑不出毛病。
-2. **睡前开一个长任务。** 说 "arm rotate-agent"。夜里干活的 agent 额度一掉到阈值，就把任务交给另一家厂商的一个新 agent；交接单核对无误之前，对方一个文件都不碰。
+2. **睡前开一个长任务。** 说 "arm rotate-agent"。夜里干活的 agent 额度一掉到阈值，就把任务交给路由表选出的新 agent；交接单核对无误之前，对方一个文件都不碰。
 3. **想让它到点就干。** 直接报时间：“明天 9 点查一下构建”，或者“每天早上 7 点写报告”。到点就有一个 agent 启动，把事办了，对话开着关着都一样。`sno heartbeat --due` 能看到排了哪些。Sno Station 里这一块叫 Finish，细节见[说明](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md)。
 4. **你回来了。** 说 "away brief"。一页纸，最多 60 行：做完了什么，卡在哪儿、为什么卡，什么在等你回话，花了多少额度。
 5. **有活要交给别人干。** 说 "write a charter"。你会拿到一份文件，写清楚交付什么、哪些不许碰、你已经拍板的事，以及每一项验收标准怎么证明。之后任何 agent 都能 `deliver` 它，每一项检查都要靠一次有记录的真实运行来证明。
@@ -51,9 +51,9 @@ peer-review this
 
 **Sno Station Skills 修的是团队，不是模型。** 这套技能由 [Sno Station](https://github.com/sno-ai/sno-station) 装进你已经在用的 agent，让它们学会好团队都有的那些习惯：另一家厂商的第二双眼睛；有人要走时干干净净的交接班；一个带着书面“完成标准”派活的组长；你回来时的一页纸简报；还有每晚一次复盘，把这周踩过的坑变成下周的规矩。
 
-**两个 agent，各管一摊。** 一个执行你的任务，另一个对照你的要求验收结果。Claude Code、Codex、Cursor 或 Hermes Agent，哪个都能演哪个角色。两个都装了的话，审查就放到另一个里跑，开一个全新的会话，作者的聊天记录一句不带。发现了什么、怎么改，两个 agent 自己来回对。
+**两个 agent，各管一摊。** 一个执行你的任务，另一个对照你的要求审查结果。Claude Code、Codex、Antigravity、Grok Build、Hermes Agent 和 OpenCode 都能担任任一角色，谁审谁的活儿由路由表决定。审查总是用另一家厂商的模型，在一个全新的会话里跑，作者的聊天记录一句不带。发现了什么、怎么改，两个 agent 自己来回对。
 
-**你睡你的，活儿照样收尾。** 睡前把它打开；干活的 agent 订阅快见底时，趁自己还能动，先写好交接单，叫醒另一家厂商的 agent，连同该接着干的那个 commit 一起交过去。构建才不管最后是哪家收的尾。
+**你睡你的，活儿照样收尾。** 睡前把它打开；干活的 agent 订阅快见底时，趁自己还能动，先写好交接单，叫醒选出的 agent，连同该接着干的那个 commit 一起交过去。构建才不管最后是哪家收的尾。
 
 **“做完了”得拿证据说话。** 每个任务都可以带一张写好的验收清单，每一项都由一次真实运行判定过还是不过。agent 嘴上说完了，不算。
 
@@ -70,7 +70,7 @@ peer-review this
 | 这周网友原话 | 怎么治 | 在哪儿 |
 |---|---|---|
 | “5 小时的额度，30 分钟就烧完了。” | 别什么活都派最大的模型去干。Opus 管规划和审查；Codex 写代码，在同一个会话里当 agent 调用。一份订阅见底了，另一份从同一份记忆里把任务接过去。 | `codex-coder`, `sno reach call` |
-| “一句 ‘this model is at capacity’，通宵 10 小时的活全打了水漂。” | 额度剩 2% 时，干活的 agent 写好交接单，叫醒另一家厂商的 agent，对方从同一个 commit 接着干。那会儿你在睡觉。 | `rotate-agent` |
+| “一句 ‘this model is at capacity’，通宵 10 小时的活全打了水漂。” | 额度剩 2% 时，干活的 agent 写好交接单，叫醒选出的 agent，对方从同一个 commit 接着干。那会儿你在睡觉。 | `rotate-agent` |
 | “1100 个文件，3 万行。他们的 PR 我根本没那么多 token 去审。” | 谁推代码谁先审：作者先找另一家厂商来审，开一个从没看过对话的全新会话，回来的问题修完了，别人才看。 | `peer-review` |
 | “一个审查 subagent 每个 commit 都查，查了两周。跑了 86 次，真拦下来的就一次。” | 同一个 harness 自己审自己，查不出真东西。审查者永远是另一个 harness 里的另一个模型，作者的聊天记录一句不带。 | `peer-review` |
 | “Codex 的审查就没有做完的时候。” | 上限直接写死在技能里：代码 3 轮，计划 5 轮，测试 1 轮，到了就停，等人来定。15 分钟一个字都没写的运行，按卡死处理，直接杀掉。 | `peer-review`, `codex-coder`, `heartbeat` |
@@ -101,6 +101,32 @@ peer-review this
 我们公开过一个案例：同一个 agent 看了三遍，一个已知的高危 bug 要么没看见、要么被放过；换另一个重读一遍，就把它打了回来。记录在 [cross-vendor-security-audit](#cross-vendor-security-audit--安全审计扔掉的再捡回来看一遍) 下面。
 
 `catch-report` 用数字说话：第二个 agent 抓到了多少问题，agent 在自己活儿里又抓到了多少，两个数分开摆，绝不加在一起。
+
+## 谁审谁的活儿，你说了算
+
+每个 agent 找谁来审查、搭档、再看一遍或接手，按什么顺序找，都由 `~/.config/sno/agent-harness-routing.toml` 决定。参与的有六个：Claude Code、Codex、Antigravity（`agy`）、Grok Build（`grok`）、Hermes Agent 和 OpenCode。
+
+```toml
+[agents.claude-code]
+model = "claude-opus-5-5"
+[agents.agy]
+model = "gemini-4-neon-high"                          # Antigravity 也能跑 Claude，在这里指定你要用的模型
+[agents.grok]
+model = "grok-4.7"
+[agents.opencode]
+model = "openai/gpt-6.1-sol"
+
+[routes]
+default     = [ { codex = 1, claude-code = 1 }, { agy = 2, grok = 1 } ]
+claude-code = [ { agy = 1 }, "default" ]               # Claude 先找 Antigravity
+codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
+```
+
+- **按顺序找，按权重分，也能固定搭档。** 每行按顺序逐组尝试，组内的 agent 按权重分活儿。以 `"default"` 结尾的行会接着试默认行，其余行只用本行列出的搭档。
+- **先查额度。** 派活儿前先查每个 agent 的额度。厂商按模型分别算额度，就按模型查。额度用完、没登录、超时或没给出答复，都换下一个。
+- **审查和搭档总是找另一家厂商。** 审查、再看一遍或找搭档时，以实际答复的模型判断厂商。另一家厂商都找不到时，只返回一次拒绝，逐个说明每个 agent 为什么用不了。接手可以交给同一家厂商，额度用完也能接着干。
+- **每个 agent 可以指定模型。** Antigravity 和 Hermes Agent 能用多家厂商的模型，指定一个才参与。OpenCode 没有指定时会用自己的配置。
+- **没配文件也能用。** 没有这个文件时，Codex 和 Claude Code 以相同权重互相审查。
 
 ## 昨晚骂了它一顿，它记小本本上了
 
@@ -163,7 +189,7 @@ for this project. Check that `sno reach pair --help` works and tell me what is m
 before installing anything else.
 ```
 
-Sno Station 支持的 agent：Claude Code、Codex、Cursor、Hermes Agent 和 OpenClaw。每个技能都声明了它对 agent 有什么要求。setup 按这份声明决定：完整安装、装精简版，还是在 agent 跑不了时干脆跳过。
+Sno Station 支持的 agent：Claude Code、Codex、Antigravity、Grok Build、OpenCode、Hermes Agent、Cursor 和 OpenClaw。前六个参与路由，由路由表决定谁审查、谁接手。每个技能都声明了它对 agent 有什么要求。setup 按这份声明决定：完整安装、装精简版，还是在 agent 跑不了时干脆跳过。
 
 更新不用你操心：`sno` 发现新版本就会自己更新。完整命令列表见 [Sno Station 命令手册](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md)。
 
@@ -202,7 +228,7 @@ codex plugin add sno-station@sno-ai
 
 *同事之间互相审，验收不过，就不算完。*
 
-#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — 另一家厂商来审，修到干净为止
+#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — 找不同厂商的审查者，修到干净为止
 
 - **真正独立。** 审查在一个全新会话里跑，作者的对话一句不带，只有另一家厂商的回答才算数。没有同厂商兜底。
 - **专抓真正让你肉疼的。** 先用你系统真会产生的输入，把最普通的那条路走一遍，然后才肯在稀奇古怪的边界情况上花一分钟。数据丢失、悄无声息的错误结果、主流程断掉，排在最前；代码风格不在清单上。
@@ -335,7 +361,7 @@ codex plugin add sno-station@sno-ai
 #### [rotate-agent](../../skills/S-communication-and-handoff/rotate-agent/) — 长任务再也不会栽在额度上
 
 - **趁交班的还活着就动手。** 它每隔几分钟看一次剩余额度，到阈值就交接，而不是等被拒了才动，那时候连交接单都来不及写了。
-- **两个方向都行：** Codex 交给 Claude Code，或者 Claude Code 交给 Codex。
+- **代理选择。** 审查和接手按 `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` 从 `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode` 中选择。任务可交给同一家厂商的代理。
 - **有边界：** 只触发一次，监控跑多久也可以由你限定。
 - **错过时机也有兜底：** 如果时机错过了，`sno rotate-agent-resume` 会按磁盘上的进度记录把替班的启动起来。
 
@@ -344,7 +370,7 @@ codex plugin add sno-station@sno-ai
 #### [subscription-quota-check](../../skills/S-communication-and-handoff/subscription-quota-check/) — 还剩多少额度？查一下，一分不花
 
 - **戒掉最糟的习惯：** 真发一次请求、看到报错，才知道额度没了。
-- **一次读 Claude Code 和 Codex 两家，** 大约八秒，还告诉你额度什么时候重置。
+- **查所有参与路由的 agent 的额度：** Claude Code、Codex、Antigravity、Grok Build、Hermes Agent 和 OpenCode，并告诉你各自什么时候重置。Claude 现在不到一秒就能答复。
 - **数字旧了会老实说：** 它会检查读数是当前的还是上一次已知的，并告诉你是哪种。
 - **从不自己轮询，** 所以永远不会因为它自己招来限流。
 
@@ -379,7 +405,7 @@ codex plugin add sno-station@sno-ai
 
 - **一条命令：** `sno reach pair "the task"` 在当前文件夹里同时启动两个 agent，各自在一个 tmux 窗口里，你随时可以打开来看。
 - **到你手上之前，已经吵过一轮了。** 审查者读结果和改过的文件，回复具体的缺陷，或者明确的“无缺陷”；两个 agent 自己来回修、来回审，你的 agent 宣布干净之前，还要先问过审查者。
-- **告诉你这是哪种审查。** 登录了两家厂商，审查就来自另一家。只登录了一家，搭档照样跑，并告诉你审查没出这一家。
+- **搭档一定来自两家厂商。** 路由表选出干活的 agent，再从另一家厂商选审查者。没有可用的另一家厂商时，一个都不启动，并逐个说明每个 agent 为什么用不了。
 - **不会过早宣布干净。** 第一轮审查有发现，就报告为未解决；不会再拉第三个审查者，也不会因为第一轮审查还没回来，就再开第二对。
 
 *什么时候用：* 一件活儿值得听听第二意见，而你又不想在两个 agent 之间来回传话。

@@ -63,17 +63,17 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    Save the most recent failed operation, target and error, the continuing report destination,
    and the exact vendor session identity when available. Update Done and Next at real task
    boundaries, before an orderly interruption and before Claude compaction.
-2. **Initialize before spawn.** Select the requested kind/model/provider, including a quota pick candidate, or A's kind
-   when unspecified; choose a fresh address B and display name. Run `sno reach init --as <B> --name <display>`
+2. **Initialize before spawn.** Use the requested receiver, or take candidates in order from
+   `sno subscription-quota-check --pick handoff --from <sender> --seat <A> --json`.
+   The routing table is `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml`. The six ids are
+   `claude-code`, `codex`, `agy`, `grok`, `hermes`, and `opencode`. Convert Reach kind `claude` to
+   `claude-code` and Reach kind `gemini` to `agy` for `--from`. A receiver may use the same vendor.
+   Choose a fresh address B and display name. Run `sno reach init --as <B> --name <display>`
    and verify success **before** `sno reach spawn <agent> --as <B> --cwd <checkout> --window`.
-   Pass the pick's `--model M` and raw `--provider P`; map `claude-code` to `claude`,
-   `cursor` to `cursor-agent`, and keep `codex`, `gemini`, `grok`, `opencode`, `hermes` and `openclaw` as launch kinds. Reach 2.6 or later launches Grok and OpenCode.
-   Always pass `--window`: an ACP seat (the non-terminal Agent Client Protocol seat that `spawn` creates without `--window`) shows its work only while a caller holds its prompt,
-   so a receiver must sit on tmux to remain visible after the caller leaves. Never hand a task to an ACP seat. A Cursor receiver runs
-   `cursor-agent` on a tmux window; a Cursor IDE chat is never spawned, and receives a hand-off
-   only when it is already a live seat (its agent ran `join-talk`). A Gemini receiver runs Antigravity CLI
-   (`agy`), or Gemini CLI when `agy` is not installed, on a tmux window. Inspect the returned
-   seat/channel/handle and the actual runtime/checkout; `sno reach doctor --as <B>` checks
+   Pass the pick's `--model M` and raw `--provider P`. Map `claude-code` to launch kind `claude`
+   and `agy` to `gemini` (Antigravity CLI). Other launch kinds match their ids.
+   Always pass `--window` so the receiver remains visible after the caller leaves. Never hand a task to an ACP seat.
+   Inspect the returned seat and actual runtime/checkout. `sno reach doctor --as <B>` checks
    readiness. If A will send cards,
    initialize/register A as needed. Direct calls need no A card; inspect B before retrying.
 3. **Verify readiness without writing.** Send the short launcher below through
@@ -86,16 +86,16 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    Mail storage or a cue alone never proves readiness, release or task completion.
    B reads the whole brief, verifies bytes, SHA-256 and end marker, then returns the fresh
    readiness nonce, measured digest and intended checkout. B makes no task edits. A checks
-   new receiver output, not a prompt echo. Before release, a picked Hermes/OpenClaw receiver
+   new receiver output, not a prompt echo. Before release, a picked Hermes receiver
    must answer on the chosen vendor: use rotate-agent's `rotate-agent-answer-provider`
    with `--agent <agent> --seat <B> --receipt <call-deliveryReceipt>`. Unknown or wrong provider
    fails that candidate; log the seat/model/error and try the next pick candidate with B paused.
-   Claude Code/Codex/Gemini/Grok vendors are fixed. For OpenCode, get B's session ID from `.opencode_session`
+   Claude Code, Codex and Grok have fixed vendors. Use the selected Antigravity model to identify its vendor. For OpenCode, get B's session ID from `.opencode_session`
    in `<state>/<B>/reachable.json`, where `<state>` is Reach's state root `${SNO_REACH_ROOT:-~/.local/state/sno-reach}`.
    `opencode api --standalone GET /api/session/<id>/message` lists messages newest first. Find the user
    message carrying the call's `deliveryReceipt` and read `.model.providerID` and the model ID from
    the assistant entry listed immediately before it. Use the answering model's vendor, resolving reseller
-   providers by the model name. Cursor uses its integrated concrete model/vendor read.
+   providers by the model name.
    A then repeats and compares its Git/untracked-file observations. Any difference or incomplete brief fails the transfer; A retains ownership.
 4. **Prepare a new card only for card-backed work.** Use the fresh Message-ID reserved for B under
    the same X-Work, with From A, To B, and **Reply-To R**. Link A's original card and the
@@ -132,7 +132,7 @@ effect of handoff. Secrets and raw credentials do not belong in the brief.
    `--expect HANDOFF_PAUSED`, rewrites the brief with the checkout as B left it, and repeats
    steps 3 and 6 against the new digest.
    On that early change, run `timeout 60 sno observe append handoff.pause --agent=<sender harness> --project=<checkout> --reason=early_write`
-   once, using `claude-code`, `codex`, `hermes`, `openclaw`, `cursor`, `gemini`, `grok` or `opencode` and the absolute checkout path; suppress the command's output,
+   once, using the applicable runtime identifier and the absolute checkout path; suppress the command's output,
    write `sno: not found; handoff.pause event not recorded` to stderr if `sno` is absent,
    or `sno observe append handoff.pause failed (exit N); event not recorded` on nonzero exit,
    and continue recovery without retrying.
@@ -199,9 +199,9 @@ OpenCode can send or receive a quota-triggered rotation only when it is signed i
 same OpenAI account as Codex. The rotation preflight names that account requirement
 when the quota is unreadable.
 
-Known exhausted quota skips original-vendor execution; unknown quota or authentication failure
-is not exhausted quota. If no other vendor can run, retain the brief and report the quota
-blocker and that other-vendor takeover was skipped; no recovery has completed yet.
+Known exhausted quota skips the original agent. Unknown quota or authentication failure
+is not exhausted quota. If no candidate can run, retain the brief and report why
+recovery could not complete.
 
 For a new conversation, the recovery initiator carries the actual owner authorization,
 uses its own identity for any receiver card and drives the same readiness/release path.

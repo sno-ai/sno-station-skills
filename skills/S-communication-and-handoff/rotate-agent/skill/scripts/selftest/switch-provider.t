@@ -21,11 +21,7 @@ if [[ -e "$FAKE_ROOT/busy" ]]; then
   fi
 else
   rm -f "$FAKE_ROOT/screen-busy"
-  if [[ "${SWITCH_AGENT:-hermes}" == cursor ]]; then
-    printf '> \n'
-  else
-    printf '❯ Summarize what\047s in this folder\nconnected | idle\n'
-  fi
+  printf '❯ Summarize what\047s in this folder\n'
 fi
 TMUX
 cat >"$TMP/bin/sno" <<'SNO'
@@ -43,7 +39,6 @@ case "$2" in
       [[ ! -e "$FAKE_ROOT/screen-busy" ]] || printf '%s\n' "$4" >>"$FAKE_ROOT/input-while-busy"
       printf '%s\n' "$4" >>"$FAKE_ROOT/commands"
       read -r _ model _ provider <<<"$4"
-      if [[ "$model" == */* ]]; then provider="${model%%/*}"; model="${model#*/}"; fi
       printf '%s' "$model" >"$FAKE_ROOT/model"
       printf '%s' "$provider" >"$FAKE_ROOT/provider"
       exit
@@ -186,18 +181,11 @@ reset
 check 'restore refusal fails' 1 "$(WRONG_PROVIDER=1 RESTORE_FAIL=1 run_switch)"
 check 'restore refusal is explicit' 'SWITCH FAIL restored=no' "$(cat "$TMP/out")"
 reset
-check 'OpenClaw switches with a receipt-free plain reply' 0 "$(SWITCH_AGENT=openclaw NO_RECEIPT=1 run_switch)"
-check 'OpenClaw switch output' 'SWITCH OK' "$(cat "$TMP/out")"
-check 'exact OpenClaw command' '/model local-reason/qwen-test' "$(cat "$TMP/commands")"
-reset
-check 'OpenClaw wrong provider fails and restores' 1 "$(SWITCH_AGENT=openclaw WRONG_PROVIDER=1 run_switch)"
-check 'OpenClaw original restored' 'SWITCH FAIL restored=yes' "$(cat "$TMP/out")"
-check 'OpenClaw restoration command' '/model openai-codex/gpt-original' "$(tail -n1 "$TMP/commands")"
-reset
-check 'Cursor keeps quota-based confirmation with plain reply' 0 "$(SWITCH_AGENT=cursor SWITCH_PROVIDER=openai-codex NO_RECEIPT=1 run_switch)"
-check 'Cursor switch output' 'SWITCH OK' "$(cat "$TMP/out")"
-check 'exact Cursor command' '/model qwen-test' "$(cat "$TMP/commands")"
-reset
+for removed in cursor openclaw gemini; do
+  check "switch refuses $removed" 2 "$(SWITCH_AGENT="$removed" run_switch)"
+  check "switch names $removed" "rotate-agent-switch: sender $removed is no longer routed; use claude-code, codex, agy, grok, hermes or opencode" "$(cat "$TMP/err")"
+  [[ ! -s "$TMP/commands" ]] || exit 1
+done
 printf '0\n' >"$TMP/clock"
 check 'full attempt budget still permits full restore' 1 "$(PATH="$TMP/clock-bin:$PATH" BASH_ENV="$TMP/clock-env" WRONG_PROVIDER=1 run_switch)"
 check 'exhausted attempt restores original' 'SWITCH FAIL restored=yes' "$(cat "$TMP/out")"

@@ -6,7 +6,7 @@
 
 **你的 AI agent 個個都是天才新人，可惜沒人帶。這套技能，讓它們像一支真的上線過、出過貨的團隊那樣做事。** 一個寫，另一個審。額度見底之前先寫好交接，下一位從同一個 commit 接著做。沒有實際跑過，誰都不准說「做完了」。每天晚上，它們回顧當天的工作，提出新規則，等你點頭才算數。
 
-支援 **Claude Code、Codex、Cursor 和 Hermes Agent**，OpenClaw 也行。agent 能執行的技能就完整安裝，不能完整執行的就裝精簡版。
+支援 **Claude Code、Codex、Antigravity、Grok Build、OpenCode 和 Hermes Agent**，Cursor 和 OpenClaw 也行。agent 能執行的技能就完整安裝，不能完整執行的就裝精簡版。
 
 每個技能都是純文字，看得懂、能複製、隨你改。[Sno Station](https://github.com/sno-ai/sno-station) 會把這些技能裝進你現有的 agent；我們自己每天開發 Sno Station，用的也是這一套。
 
@@ -14,7 +14,7 @@
 [![最新版本](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
 [![授權 Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![每次發布前都經過自我測試](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
-![支援的 agent：Claude Code、Codex、Cursor、Hermes、OpenClaw](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-f0a04b.svg?labelColor=3b3b3b)
+![支援的 agent：Claude Code、Codex、Antigravity、Grok、OpenCode、Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
 
 想一次拿到所有技能，跟你的 agent 說一聲：
 
@@ -41,7 +41,7 @@ peer-review this
 1. **改完一段，想找人看看。** 說「peer-review this」。另一家廠商的審查者冷眼從頭讀起，
    回報實際使用會壞在哪，作者從根本原因修起，一輪接一輪，直到審查回來乾乾淨淨。
 2. **睡前丟一個長任務下去。** 說「arm rotate-agent」。半夜要是正在做事的 agent 額度
-   掉到門檻，它會把任務交給另一家廠商的全新 agent；交接說明確認無誤之前，一個檔案都不會動。
+   掉到門檻，它會把任務交給路由表選出的新 agent；交接說明確認無誤之前，一個檔案都不會動。
 3. **想在固定時間做某件事。** 直接講時間：「明天早上 9 點檢查 build」，或「每天早上 7 點
    寫報告」。時間一到就有 agent 開工，對話開著或關了都一樣。`sno heartbeat --due` 可以看
    排了哪些。Sno Station 的這部分叫做 Finish，細節請看[說明](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md)。
@@ -67,11 +67,11 @@ peer-review this
 變成下週的規矩。
 
 **兩個 agent，分工不同。** 一個負責執行你的任務，另一個拿你的需求來審結果。Claude Code、
-Codex、Cursor 或 Hermes Agent 都能擔任任一個角色。兩邊都裝了的話，審查就交給另一個，在全新的
-session 裡進行，完全看不到作者的對話。發現的問題和修正，由它們彼此來回處理。
+Codex、Antigravity、Grok Build、Hermes Agent 和 OpenCode 都能擔任任一個角色，誰審誰的成果由路由表決定。
+審查一律用另一家廠商的模型，在全新的 session 裡進行，完全看不到作者的對話。發現的問題和修正，由它們彼此來回處理。
 
 **你睡你的，工作照樣收尾。** 睡前設定好，正在做事的 agent 訂閱額度快不夠時，會趁還有力氣
-先寫好交接說明，叫醒另一家廠商的 agent，連同要接續的確切 commit 一起交出去。你的 build 才不管
+先寫好交接說明，叫醒選出的 agent，連同要接續的確切 commit 一起交出去。你的 build 才不管
 最後是哪一家收的尾。
 
 **「做完了」，要拿證據來。** 每個任務都可以附一份書面驗收清單，每一項都由實際執行判定通過
@@ -91,7 +91,7 @@ session 裡進行，完全看不到作者的對話。發現的問題和修正，
 | 這週大家在抱怨 | 怎麼解 | 在哪 |
 |---|---|---|
 | 「5 小時的額度，30 分鐘就燒光了。」 | 別再什麼事都派最大的模型去做。Opus 負責規劃和審查；Codex 寫程式，在同一個 session 裡當成 agent 呼叫。一邊的訂閱見底，另一邊從同一份記憶把任務接過去。 | `codex-coder`, `sno reach call` |
-| 「整晚 10 小時的工作，被一句『this model is at capacity』全毀了。」 | 額度剩 2% 時，正在做事的 agent 寫好交接說明，叫醒另一家廠商的 agent，從確切的 commit 繼續。那時你正在睡覺。 | `rotate-agent` |
+| 「整晚 10 小時的工作，被一句『this model is at capacity』全毀了。」 | 額度剩 2% 時，正在做事的 agent 寫好交接說明，叫醒選出的 agent，從確切的 commit 繼續。那時你正在睡覺。 | `rotate-agent` |
 | 「1,100 個檔案、3 萬行。我哪來的 token 預算去審他們的 PR。」 | 誰 push，誰先審：作者先請另一家廠商來審，在一個沒看過對話的全新 session 裡進行，別人看之前就把回報的問題修掉。 | `peer-review` |
 | 「讓一個審查 subagent 盯每個 commit 盯了兩週。跑了 86 次，只擋下一次。」 | 自己審自己的 harness，找不出真問題。審查者一定是另一個 harness 裡的另一個模型，作者的對話它一句都沒看過。 | `peer-review` |
 | 「Codex 審查永遠審不完。」 | 上限直接寫死在技能裡：程式碼 3 輪、計畫 5 輪、測試 1 輪，到了就停，等人來決定。15 分鐘沒寫出任何東西的執行，視為卡死，直接砍掉。 | `peer-review`, `codex-coder`, `heartbeat` |
@@ -133,6 +133,33 @@ session 裡進行，完全看不到作者的對話。發現的問題和修正，
 
 `catch-report` 把這件事量化：第二個 agent 抓到幾個問題，旁邊並排列出各 agent 在自己的工作裡
 抓到幾個，兩邊分開算，絕不加總。
+
+## 誰審誰的成果，你說了算。
+
+每個 agent 要找誰審查、搭檔、再看一遍或接手，以及依什麼順序找，都由 `~/.config/sno/agent-harness-routing.toml` 決定。
+參與的有六個：Claude Code、Codex、Antigravity（`agy`）、Grok Build（`grok`）、Hermes Agent 和 OpenCode。
+
+```toml
+[agents.claude-code]
+model = "claude-opus-5-5"
+[agents.agy]
+model = "gemini-4-neon-high"                          # Antigravity 也能跑 Claude，請在這裡指定要用的模型
+[agents.grok]
+model = "grok-4.7"
+[agents.opencode]
+model = "openai/gpt-6.1-sol"
+
+[routes]
+default     = [ { codex = 1, claude-code = 1 }, { agy = 2, grok = 1 } ]
+claude-code = [ { agy = 1 }, "default" ]               # Claude 先找 Antigravity
+codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
+```
+
+- **依順序找，按權重分，也能固定搭檔。** 每列按順序逐組嘗試，組內的 agent 按權重分工。以 `"default"` 結尾的列會接著試預設列，其餘各列只用該列列出的搭檔。
+- **先查額度。** 分派工作前先查每個 agent 的額度。廠商按模型分開計算，就按模型查。額度用完、未登入、逾時或沒有給出回覆，都換下一個。
+- **審查和搭檔一律找另一家廠商。** 審查、再看一遍或找搭檔時，廠商以實際回覆的模型為準。找不到其他廠商時，只回覆一次拒絕，逐一說明每個 agent 無法使用的原因。接手可以交給同一家廠商，額度用完也能繼續工作。
+- **每個 agent 可以指定模型。** Antigravity 和 Hermes Agent 能執行多家廠商的模型，指定一個才會參與。OpenCode 未指定時會用自己的設定。
+- **沒有設定檔也能用。** 沒有這個檔案時，Codex 和 Claude Code 以相同的權重互相審查。
 
 ## 昨晚我對 agent 發飆。它默默記下來了。
 
@@ -203,8 +230,9 @@ for this project. Check that `sno reach pair --help` works and tell me what is m
 before installing anything else.
 ```
 
-Sno Station 支援的 agent：Claude Code、Codex、Cursor、Hermes Agent 和 OpenClaw。每個技能都會宣告
-它需要 agent 具備哪些能力。安裝時依照這份宣告，決定完整安裝、安裝精簡版，或在 agent 無法執行時
+Sno Station 支援的 agent：Claude Code、Codex、Antigravity、Grok Build、OpenCode、Hermes Agent、Cursor 和 OpenClaw。
+前六個參與路由，由路由表決定誰審查、誰接手。每個技能都會宣告它需要 agent 具備哪些能力。
+安裝時依照這份宣告，決定完整安裝、安裝精簡版，或在 agent 無法執行時
 直接略過。
 
 更新會自己來：`sno` 一發現有新版本就會自我更新。完整的指令清單在
@@ -248,7 +276,7 @@ codex plugin add sno-station@sno-ai
 
 *同事互審彼此的工作，沒通過稽核就不算完成。*
 
-#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — 找另一家廠商來審，修到乾淨為止
+#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — 找不同廠商的審查者，修到乾淨為止
 
 - **真正獨立。** 審查在全新的 session 裡進行，完全不帶作者的對話，只有另一家廠商的回答才算數。沒有同廠商兜底。
 - **專抓真正會讓你付出代價的。** 先拿你系統實際產生的輸入，把一般使用路徑走一遍，之後才考慮
@@ -419,7 +447,7 @@ Sno Station，`codex-coder` 也會替每個任務挑對的那一個。
 
 - **趁交出方還活著就行動。** 每隔幾分鐘看一次剩餘額度，到門檻就交接，而不是等被拒絕之後；到那時候，
   已經來不及寫交接說明了。
-- **雙向都行：** Codex 交給 Claude Code，或 Claude Code 交給 Codex。
+- **代理選擇。** 審查與接手依 `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` 從 `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode` 中選擇。任務可交給同一家廠商的代理。
 - **有界限：** 只觸發一次，監看要跑多久也可以設上限。
 - **錯過時機的安全網：** 萬一真的錯過了，`sno rotate-agent-resume` 會依磁碟上的進度紀錄，把接手的
   agent 啟動起來。
@@ -429,7 +457,7 @@ Sno Station，`codex-coder` 也會替每個任務挑對的那一個。
 #### [subscription-quota-check](../../skills/S-communication-and-handoff/subscription-quota-check/) — 還剩多少額度，查了不花額度
 
 - **戒掉最糟的習慣：** 真的發一個請求、看到錯誤訊息，才知道額度沒了。
-- **Claude Code 和 Codex 一起查，** 大約八秒，還會告訴你額度什麼時候重置。
+- **查所有參與路由的 agent 的額度：** Claude Code、Codex、Antigravity、Grok Build、Hermes Agent 和 OpenCode，並告訴你各自什麼時候重設。Claude 現在不到一秒就能回覆。
 - **數字舊了會老實說：** 它會確認讀數是即時的還是上次已知的，並且講明是哪一種。
 - **絕不自己輪詢，** 所以不會替自己招來速率限制。
 
@@ -467,8 +495,8 @@ Sno Station，`codex-coder` 也會替每個任務挑對的那一個。
   你隨時可以打開來看。
 - **送到你面前之前，已經先吵過一輪。** 審查者讀結果和改動過的檔案，回覆具體缺陷，或明確表示沒有
   缺陷；兩邊自己來回修正、審查，你的 agent 也會先問過審查者，才宣布乾淨。
-- **講明你拿到哪一種審查。** 登入了兩家廠商，審查就來自另一家。只登入一家，這組照樣跑，並告訴你
-  審查沒有離開那一家。
+- **搭檔一定來自兩家廠商。** 路由表選出執行者，再從另一家廠商選出審查者。要是沒有其他廠商可用，
+  就先拒絕，兩邊都不啟動，並逐一說明每個 agent 無法使用的原因。
 - **不會太早宣布乾淨。** 第一輪審查有發現，就回報為未結案；不會再找第三個審查者，也不會因為第一輪
   審查還沒回來，就再開一組。
 

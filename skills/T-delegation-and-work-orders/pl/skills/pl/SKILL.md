@@ -246,8 +246,11 @@ inbound problem/decision card:
    buttons, which go from the PL straight to `$SNO_OWNER_ADDR` (the owner's own Reach address, exported by whoever runs the PL) with the owning COS on
    Cc; COS may add a recommendation, never approve, hold or edit such a card. COS's own
    ceiling is the owner and nobody else.**
-4. **HIGH + solo ruling = mandatory second look.** One adversarial second-look pass (`codex exec` when installed, else another agent) —
-   "refute this ruling" — before it ships, recorded in the thread either way. If refuted: incorporate the counterevidence, redo the severity call and the
+4. **HIGH + solo ruling = mandatory second look.** Ask the first usable candidate from
+   `sno subscription-quota-check --pick review --from <self> --author-model <author> --json`
+   to refute the ruling before it ships. Use the model that wrote the ruling as `<author>`
+   and record the result in the thread. If no other-vendor reviewer is available, record the
+   refusal and leave the ruling pending. If refuted: incorporate the counterevidence, redo the severity call and the
    disposition, and re-run the second look only if the new ruling differs materially;
    a refuted ruling never ships unchanged. LOW/medium skips it.
 5. **Error book.** Every ruling appends one line to the journey thread (severity ·
@@ -868,7 +871,7 @@ the pl skill's `references/`, regardless of which sub-skill uses them. The sub-s
   ring, `exec-sentinel.sh`, `log-watch.sh`, the executor wall): no cron jobs, no ad-hoc watchers, no
   audit probes — this is conversational discipline, not a system.
 - Every spawned charter executor's first instruction after its mission header is one bare,
-  runtime-correct `deliver` invocation naming the charter (`/deliver <charter>` Claude, Cursor and Gemini,
+  runtime-correct `deliver` invocation naming the charter (`/deliver <charter>` Claude Code and Antigravity,
   `$deliver <charter>` Codex, or `Load the deliver skill for <charter>` in Grok and OpenCode). The spawner does not check this line; a wrong or missing one
   launches an executor working outside the charter — verify the line yourself before
   spawning. An operational runner (Iron rule 6) carries no such line.

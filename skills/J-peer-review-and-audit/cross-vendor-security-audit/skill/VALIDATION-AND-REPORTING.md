@@ -160,9 +160,9 @@ The verifiers above check only what survived. A hunter can still file a real def
    If the pile is empty, skip the rest of this step and say so in `REPORT.md`.
 
 2. **Pick the reviewer.** It must come from a different model vendor than the agents that hunted and validated.
-   - With Sno Station installed, run `sno subscription-quota-check --pick review --from <parent-agent> --json`, where `<parent-agent>` is `claude-code` or `codex`. Take the first entry of `candidates[]` whose `agent` is `codex` or `claude-code`: it is on the other vendor and has quota left.
+   - With Sno Station installed, run `sno subscription-quota-check --pick review --from <parent-agent> --author-model <model that hunted> --json`. Use the first entry in `candidates[]` whose agent has a second-look command below.
    - Without Sno Station, a parent running in Claude Code uses `codex`, and a parent running in Codex uses `claude`, when that command is installed and signed in.
-   - When no other-vendor command is available, run the parent's own vendor's command below as a fresh session. `REPORT.md` then says the second look stayed inside one vendor.
+   - When no other-vendor reviewer with a listed command is available, skip the second look. In `REPORT.md`, say no other-vendor reviewer was available and list the reasons from `skipped[]` when the picker was used.
 
 3. **Write the prompt.** The parent writes `<output-dir>/agents/second-look/prompt.md` with the placeholders filled in:
 
@@ -220,7 +220,7 @@ Write:
 4. Each confirmed finding: repository source location, lower-trust principal, target-native bounded reproduction, conditions, actual result, impact, priority rationale, and smallest source fix.
 5. A separate `NEEDS VALIDATION` table. Give each lead's title, repository trace, exact blocker, bounded local next step, and safe owner-observed deployment check. Do not assign severity or call it a confirmed vulnerability.
 6. Separate hardening notes and positive source patterns.
-7. Second look: which agent and vendor reviewed the set-aside items (or that it stayed inside one vendor, or that it did not run and why), how many items it read, which it revived, and what validation decided. Under the heading "Reviewers disagree", list every revived item that validation rejected, with the reviewer's reason and the validator's reason side by side.
+7. Second look: which agent and vendor reviewed the set-aside items (or that it did not run and why), how many items it read, which it revived, and what validation decided. Under the heading "Reviewers disagree", list every revived item that validation rejected, with the reviewer's reason and the validator's reason side by side.
 8. Coverage summary from the ledger: covered, candidate, blocked, and deferred counts, plus important exclusions and the final critic result.
 
 Do not describe rejected records as findings. Mention their fingerprints only when they explain a prior disagreement or coverage decision, or appear under "Reviewers disagree".

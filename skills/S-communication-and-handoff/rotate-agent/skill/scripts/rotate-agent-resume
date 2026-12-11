@@ -7,7 +7,7 @@ set -Eeuo pipefail
 usage() {
   local status="${1:-2}"
   cat >&"$((status == 0 ? 1 : 2))" <<'USAGE'
-usage: sno rotate-agent-resume --to claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw [--model <M>] [--provider <P>] --cwd <checkout> --checkpoint <progress-record>
+usage: sno rotate-agent-resume --to claude-code|codex|agy|grok|hermes|opencode [--model <M>] [--provider <P>] --cwd <checkout> --checkpoint <progress-record>
                                --work <label> [--report-to <seat-address>] [--checkpoint-cmd <cmd>]
 Reports resumed, rebuilt or lost separately from next_action=completed|unfinished|blocked.
 A released receiver keeps ownership even when cleanup or reporting fails.
@@ -30,8 +30,8 @@ while (( $# )); do
     *) printf 'rotate-agent-resume: unknown option %s\n' "$1" >&2; usage ;;
   esac
 done
-[[ "$TO" =~ ^(claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw)$ && "$WORK" =~ ^[a-z0-9][a-z0-9-]*$ && -n "$CWD" && -n "$CHECKPOINT" ]] || usage
-[[ "$TO" != hermes && "$TO" != openclaw || ( -n "$MODEL" && -n "$PROVIDER" ) ]] || usage
+[[ "$TO" =~ ^(claude-code|codex|agy|grok|hermes|opencode)$ && "$WORK" =~ ^[a-z0-9][a-z0-9-]*$ && -n "$CWD" && -n "$CHECKPOINT" ]] || usage
+[[ "$TO" != hermes || ( -n "$MODEL" && -n "$PROVIDER" ) ]] || usage
 # Like realpath -m: resolve the parts that exist, require nothing to exist. GNU first; python3 on macOS.
 resolve_path() {
   realpath -m -- "$1" 2>/dev/null ||
@@ -108,13 +108,10 @@ if (( verify_status > 1 )); then
   log_failure verify "$CHECKPOINT" "$verify_out" 'receiver will reconcile available files and task records'
 fi
 rebuild() {
-  local agent="$1" model="$2" provider="$3" kind seat spawned nonce ready release_status receipt actual_provider current
-  kind="$agent"; case "$agent" in claude-code) kind=claude ;; cursor) kind=cursor-agent ;; esac
-  if [[ "$agent" == gemini ]]; then   # Antigravity CLI (agy) or Gemini CLI (gemini)
-    command -v agy >/dev/null || command -v gemini >/dev/null || { log_failure rebuild "$agent" 'CLI unavailable (neither agy nor gemini)' 'brief retained'; return 1; }
-  else
-    command -v "$kind" >/dev/null || { log_failure rebuild "$agent" 'CLI unavailable' 'brief retained'; return 1; }
-  fi
+  local agent="$1" model="$2" provider="$3" cli kind seat spawned nonce ready release_status receipt actual_provider
+  cli="$agent"; kind="$agent"
+  case "$agent" in claude-code) cli=claude; kind=claude ;; agy) kind=gemini ;; esac
+  command -v "$cli" >/dev/null || { log_failure rebuild "$agent" 'CLI unavailable' 'brief retained'; return 1; }
   for tool in sno jq; do
     command -v "$tool" >/dev/null || { log_failure rebuild "$agent" "$tool unavailable" 'brief retained'; return 1; }
   done
@@ -152,7 +149,7 @@ Confirm the exact unfinished next action is recoverable, then output HANDOFF_REA
     printf 'lost next_action=blocked seat=%s path=%s\n' "$seat" "$CHECKPOINT"
     return 2
   fi
-  if [[ "$agent" == hermes || "$agent" == openclaw ]]; then
+  if [[ "$agent" == hermes ]]; then
     receipt="$(jq -er 'select(.verified == true) | .deliveryReceipt | strings | select(length > 0)' <<<"$ready")" || receipt=''
     actual_provider=''
     if [[ -n "$receipt" ]]; then
@@ -160,12 +157,6 @@ Confirm the exact unfinished next action is recoverable, then output HANDOFF_REA
     fi
     if [[ -z "$actual_provider" || "$actual_provider" != "$provider" ]]; then
       log_failure readiness "$seat" "wrong-or-unknown-provider expected=$provider actual=${actual_provider:-unknown}" 'receiver remains paused'
-      return 1
-    fi
-  elif [[ "$agent" == cursor ]]; then
-    current="$(bounded 20 sno subscription-quota-check --agent cursor --seat "$seat" --json)" || current='{}'
-    if [[ "$(jq -r '.model // empty' <<<"$current")" != "$model" || ( -n "$provider" && "$(jq -r '.provider // empty' <<<"$current")" != "$provider" ) ]]; then
-      log_failure readiness "$seat" 'Cursor answer does not match selected model/provider' 'receiver remains paused'
       return 1
     fi
   fi
@@ -183,7 +174,8 @@ preferred="$TO"
 if [[ "$original" == claude-code || "$original" == codex ]]; then
   if [[ "$verdict" != wait ]]; then preferred="$original"
   elif [[ "$TO" == "$original" ]]; then
-    if [[ "$original" == claude-code ]]; then preferred=codex; else preferred=claude-code; fi
+    log_failure quota "$TO" 'selected agent has exhausted quota' 'try the next candidate from the handoff pick; brief retained'
+    exit 1
   fi
 fi
 status=0

@@ -10,6 +10,9 @@ These are the skills Sno Station (https://github.com/sno-ai/sno-station) install
 workstation they run on: the shared memory, agent-to-agent messaging (Sno Reach), timed tasks (Finish)
 and the `sno` command the skills call.
 
+Review and takeover select from `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode` using
+`${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml`. Review requires another vendor. Takeover may stay on the same vendor.
+
 ## Read first
 
 - README.md — what the skills do, how to install all of them or one, real stories from our own machines, the full catalog
