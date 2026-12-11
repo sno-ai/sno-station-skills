@@ -52,7 +52,8 @@
         "./skills/T-delegation-and-work-orders/pl/skills/pl-audit",
         "./skills/T-delegation-and-work-orders/pl/skills/pl-dispatch",
         "./skills/T-delegation-and-work-orders/pl/skills/pl-env",
-        "./skills/T-delegation-and-work-orders/pl/skills/pl-watch"
+        "./skills/T-delegation-and-work-orders/pl/skills/pl-watch",
+        "./skills/T-delegation-and-work-orders/think-deeper/skill"
       ]
     },
     {
