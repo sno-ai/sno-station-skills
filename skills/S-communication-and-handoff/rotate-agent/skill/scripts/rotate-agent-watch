@@ -8,7 +8,7 @@ set -Eeuo pipefail
 usage() {
   local status="${1:-2}"
   cat >&"$((status == 0 ? 1 : 2))" <<'USAGE'
-usage: rotate-agent-watch --from claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw --seat <address> --state <file> --cwd <checkout>
+usage: rotate-agent-watch --from claude-code|codex|agy|grok|hermes|opencode --seat <address> --state <file> --cwd <checkout>
                       [--threshold-pct <N>] [--quota-cmd <cmd>]
 prints one line: DONE | HOLD | ROTATE | COMPLETE ...
 USAGE
@@ -28,7 +28,12 @@ while [[ $# -gt 0 ]]; do
     *) printf 'rotate-agent-watch: unknown option %s\n' "$1" >&2; usage ;;
   esac
 done
-[[ "$FROM" =~ ^(claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw)$ && -n "$SEAT" ]] || usage
+case "$FROM" in
+  cursor|openclaw|gemini)
+    printf 'rotate-agent-watch: sender %s is no longer routed; use claude-code, codex, agy, grok, hermes or opencode\n' "$FROM" >&2
+    exit 2 ;;
+esac
+[[ "$FROM" =~ ^(claude-code|codex|agy|grok|hermes|opencode)$ && -n "$SEAT" ]] || usage
 [[ -n "$STATE" && -n "$CWD" && "$THRESHOLD" =~ ^[0-9]+$ ]] || usage
 CWD="$(cd -- "$CWD" && pwd -P)" || exit 2
 command -v jq >/dev/null || { printf 'rotate-agent-watch: jq is required and missing\n' >&2; exit 2; }

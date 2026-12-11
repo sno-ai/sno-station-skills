@@ -10,7 +10,7 @@ set -Eeuo pipefail
 usage() {
   local status="${1:-2}"
   cat >&"$((status == 0 ? 1 : 2))" <<'USAGE'
-usage: rotate-agent-preflight --from claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw --to <agent> [--model <M>] [--provider <P>] --cwd <checkout>
+usage: rotate-agent-preflight --from claude-code|codex|agy|grok|hermes|opencode --to <agent> [--model <M>] [--provider <P>] --cwd <checkout>
                               [--sender <seat-address>] [--quota-cmd <cmd>]
 prints one line per check: OK <check> | FAIL <check>: <what> -> <what to do>
 USAGE
@@ -31,11 +31,16 @@ while [[ $# -gt 0 ]]; do
     *) printf 'rotate-agent-preflight: unknown option %s\n' "$1" >&2; usage ;;
   esac
 done
-[[ "$FROM" =~ ^(claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw)$ && "$TO" =~ ^(claude-code|codex|cursor|gemini|grok|opencode|hermes|openclaw)$ && "$FROM" != "$TO" && -n "$CWD" ]] || usage
+case "$FROM" in
+  cursor|openclaw|gemini)
+    printf 'rotate-agent-preflight: sender %s is no longer routed; use claude-code, codex, agy, grok, hermes or opencode\n' "$FROM" >&2
+    exit 2 ;;
+esac
+[[ "$FROM" =~ ^(claude-code|codex|agy|grok|hermes|opencode)$ && "$TO" =~ ^(claude-code|codex|agy|grok|hermes|opencode)$ && "$FROM" != "$TO" && -n "$CWD" ]] || usage
 
-KIND="$TO"
-case "$TO" in claude-code) KIND=claude ;; cursor) KIND=cursor-agent ;; esac
-[[ "$TO" != hermes && "$TO" != openclaw || ( -n "$MODEL" && -n "$PROVIDER" ) ]] || usage
+CLI="$TO" KIND="$TO"
+case "$TO" in claude-code) CLI=claude; KIND=claude ;; agy) KIND=gemini ;; esac
+[[ "$TO" != hermes || ( -n "$MODEL" && -n "$PROVIDER" ) ]] || usage
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DEADLINE=$((SECONDS + 285))
 bounded() {
@@ -64,13 +69,7 @@ version="$(bounded 10 sno reach --version 2>/dev/null || true)"
 ok tools
 
 # 2. The receiver vendor's command, and the checkout it will work in.
-# Gemini is one agent with two command lines: Antigravity CLI (agy) or Gemini CLI (gemini).
-if [[ "$TO" == gemini ]]; then
-  command -v agy >/dev/null || command -v gemini >/dev/null ||
-    fail receiver-command "neither agy nor gemini is on PATH" "install Antigravity CLI (agy) or Gemini CLI (gemini) on this machine"
-else
-  command -v "$KIND" >/dev/null || fail receiver-command "$TO is not on PATH" "install the $TO CLI on this machine"
-fi
+command -v "$CLI" >/dev/null || fail receiver-command "$TO is not on PATH" "install the $CLI CLI on this machine"
 ok receiver-command
 [[ -d "$CWD" ]] && git -C "$CWD" rev-parse --show-toplevel >/dev/null 2>&1 || fail checkout "$CWD is not a git work tree" "pass the checkout the working agent uses"
 ok checkout
@@ -135,7 +134,7 @@ fi
 nonce="PREFLIGHT_$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 answer="$(bounded 120 sno reach call "$SEAT" "Reply with exactly $nonce and nothing else." --expect "$nonce" --timeout 120)" ||
   fail receiver-answer "$TO did not answer a call" "try the next candidate"
-if [[ "$TO" == hermes || "$TO" == openclaw ]]; then
+if [[ "$TO" == hermes ]]; then
   receipt="$(jq -er 'select(.verified == true) | .deliveryReceipt | select(type == "string" and length > 0)' <<<"$answer")" || receipt=''
   actual=''
   if [[ -n "$receipt" ]]; then
@@ -144,12 +143,6 @@ if [[ "$TO" == hermes || "$TO" == openclaw ]]; then
   if [[ -z "$actual" || "$actual" != "$PROVIDER" ]]; then
     printf 'rotate-agent-preflight: operation=answer seat=%s command=call error=wrong-or-unknown-provider expected=%s actual=%s\n' "$SEAT" "$PROVIDER" "${actual:-unknown}" >&2
     fail receiver-answer "provider was ${actual:-unknown}, expected $PROVIDER" "try the next candidate"
-  fi
-elif [[ "$TO" == cursor ]]; then
-  current="$(bounded 20 sno subscription-quota-check --agent cursor --seat "$SEAT" --json)" || current='{}'
-  if [[ "$(jq -r '.model // empty' <<<"$current")" != "$MODEL" ||
-        ( -n "$PROVIDER" && "$(jq -r '.provider // empty' <<<"$current")" != "$PROVIDER" ) ]]; then
-    fail receiver-answer "Cursor did not answer on $MODEL/$PROVIDER" "try the next candidate"
   fi
 fi
 ok receiver-answer

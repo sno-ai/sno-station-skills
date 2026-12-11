@@ -6,7 +6,7 @@
 
 **Tus agentes de IA son fichajes brillantes que llegan a una oficina vacía: mucho talento y ningún compañero. Estas skills les dan el oficio de un equipo que ya ha sacado proyectos adelante.** Uno construye, otro revisa. Antes de quedarse sin cuota, uno deja escrita su nota de relevo y otro retoma desde el commit exacto. ¿"Listo"? Solo con una ejecución real que lo demuestre. Y cada noche repasan el día y te proponen reglas nuevas. Tú decides cuáles se aprueban.
 
-Funciona con **Claude Code, Codex, Cursor y Hermes Agent**, y también con OpenClaw. Cada skill se instala completa donde el agente puede ejecutarla, y en una versión reducida donde no.
+Funciona con **Claude Code, Codex, Antigravity, Grok Build, OpenCode y Hermes Agent**, y también con Cursor y OpenClaw. Cada skill se instala completa donde el agente puede ejecutarla, y en una versión reducida donde no.
 
 Cada skill es texto plano que puedes leer, copiar y cambiar. Son las skills que [Sno Station](https://github.com/sno-ai/sno-station) instala en los agentes que ya usas, y las mismas con las que construimos Sno Station a diario.
 
@@ -14,7 +14,7 @@ Cada skill es texto plano que puedes leer, copiar y cambiar. Son las skills que 
 [![Última versión](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
 [![Licencia Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![autoprobado antes de cada versión](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
-![agentes Claude Code, Codex, Cursor, Hermes, OpenClaw](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-f0a04b.svg?labelColor=3b3b3b)
+![agentes Claude Code, Codex, Antigravity, Grok, OpenCode, Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
 
 Para tenerlas todas, dile a tu agente:
 
@@ -42,8 +42,7 @@ Sigues trabajando igual que siempre, con el agente que prefieras. Y entonces:
    proveedor lo lee en frío y te dice qué se rompería en el uso real. El autor corrige la causa de
    fondo, ronda tras ronda, hasta que la revisión vuelve limpia.
 2. **Tarea larga en marcha y tú te vas a dormir.** Di "arm rotate-agent". Si de madrugada la cuota
-   del agente que trabaja baja hasta el umbral, la tarea pasa a un agente nuevo del otro
-   proveedor. Antes de tocar un solo archivo, se verifica el encargo.
+   del agente que trabaja baja hasta el umbral, la tarea pasa a un agente nuevo elegido por la tabla de rutas. Antes de tocar un solo archivo, se verifica el encargo.
 3. **Quieres que se haga a una hora fija.** Di la hora: "revisa el build mañana a las 9" o
    "escribe el informe todas las mañanas a las 7". A esa hora arranca un agente y lo hace, con la
    conversación abierta o cerrada. `sno heartbeat --due` muestra lo que está programado. Esta
@@ -76,14 +75,14 @@ página de resumen cuando vuelves. Y cada noche, una retrospectiva que convierte
 esta semana en las reglas de la siguiente.
 
 **Dos agentes, dos papeles.** Uno ejecuta tu tarea; el otro contrasta el resultado con tus
-requisitos. Da igual quién haga qué: Claude Code, Codex, Cursor y Hermes Agent sirven para los
-dos papeles. Cuando están instalados los dos, la revisión corre en el otro, en una sesión nueva
-que no sabe nada de la conversación del autor. Hallazgos y correcciones, se los arreglan entre
-ellos.
+requisitos. Claude Code, Codex, Antigravity, Grok Build, Hermes Agent y OpenCode pueden
+desempeñar los dos papeles. Un archivo, la tabla de rutas, dice quién revisa el trabajo de quién.
+La revisión corre siempre con un modelo de otro proveedor, en una sesión nueva que no sabe nada
+de la conversación del autor. Hallazgos y correcciones, se los arreglan entre ellos.
 
 **Trabajo que se termina mientras duermes.** Lo activas antes de acostarte y listo. Cuando a la
 suscripción del agente que trabaja le queda poco, escribe una nota de relevo mientras todavía
-puede, despierta a un agente del otro proveedor y le pasa la tarea con el commit exacto desde el
+puede, despierta al agente elegido y le pasa la tarea con el commit exacto desde el
 que seguir. A tu build le da exactamente igual qué proveedor lo terminó.
 
 **"Listo" significa demostrado.** Cada tarea puede llevar una lista escrita de criterios de
@@ -105,7 +104,7 @@ Una skill que falla no se publica.
 | Lo que se dijo esta semana | Lo que lo arregla | Dónde |
 |---|---|---|
 | "Se me acabó el límite de 5 horas en 30 minutos." | Deja de mandar al modelo más grande a hacerlo todo. Opus planifica y revisa; Codex escribe el código, llamado como agente desde la misma sesión. Cuando una suscripción se queda seca, la otra retoma la tarea desde la misma memoria. | `codex-coder`, `sno reach call` |
-| "Perdí 10 horas de trabajo nocturno por un 'this model is at capacity'." | Al 2 % de su cuota, el agente que trabaja escribe una nota de relevo y despierta al agente del otro proveedor, que sigue desde el commit exacto. Tú estabas dormido. | `rotate-agent` |
+| "Perdí 10 horas de trabajo nocturno por un 'this model is at capacity'." | Al 2 % de su cuota, el agente que trabaja escribe una nota de relevo y despierta al agente elegido, que sigue desde el commit exacto. Tú estabas dormido. | `rotate-agent` |
 | "1100 archivos, 30 000 líneas. No me da el presupuesto de tokens para revisar sus PR." | Quien hace push, revisa primero: el autor lanza una revisión del otro proveedor, en una sesión nueva que nunca vio la conversación, y corrige lo que vuelve antes de que nadie más lo mire. | `peer-review` |
 | "Un subagente revisor revisó cada commit durante dos semanas. 86 ejecuciones, frenó exactamente uno." | Un harness que se revisa a sí mismo no encuentra nada real. El revisor siempre es otro modelo en otro harness, sin nada del chat del autor. | `peer-review` |
 | "Codex nunca termina una revisión." | Topes fijos escritos en la skill: 3 rondas para código, 5 para un plan, 1 para tests, y luego se detiene y espera a una persona. Una ejecución que lleva 15 minutos sin escribir nada se mata por atascada. | `peer-review`, `codex-coder`, `heartbeat` |
@@ -154,6 +153,49 @@ registro está en
 
 `catch-report` le pone números: cuántos problemas atrapó el segundo agente, junto a cuántos
 atraparon los agentes en su propio trabajo, siempre por separado y nunca sumados.
+
+## Tú decides quién revisa el trabajo de quién.
+
+Un archivo, `~/.config/sno/agent-harness-routing.toml`, determina a quién recurre cada agente
+para una revisión, para trabajar en pareja, para pedir una segunda opinión o para pasar el
+relevo, y en qué orden. Participan seis agentes: Claude Code, Codex, Antigravity (`agy`),
+Grok Build (`grok`), Hermes Agent y OpenCode.
+
+```toml
+[agents.claude-code]
+model = "claude-opus-5-5"
+[agents.agy]
+model = "gemini-4-neon-high"                          # Antigravity también puede ejecutar Claude. Fija el modelo que quieras usar.
+[agents.grok]
+model = "grok-4.7"
+[agents.opencode]
+model = "openai/gpt-6.1-sol"
+
+[routes]
+default     = [ { codex = 1, claude-code = 1 }, { agy = 2, grok = 1 } ]
+claude-code = [ { agy = 1 }, "default" ]               # Claude recurre primero a Antigravity
+codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
+```
+
+- **Orden, reparto y asignaciones fijas.** Cada fila se prueba grupo por grupo. Dentro de
+  cada grupo, los agentes se reparten el trabajo según sus pesos. Si la fila termina en
+  `"default"`, se pasa a la fila por defecto. Si no, la asignación es fija.
+- **Primero, la cuota.** Se consulta la cuota de cada agente antes de darle trabajo. Si el
+  proveedor lleva la cuenta por modelo, se consulta la del modelo en cuestión. Si no hay
+  cuota, la sesión está cerrada, se agota el tiempo de espera o la respuesta llega vacía,
+  el trabajo pasa al siguiente.
+- **Siempre otro proveedor.** Quien revisa, da una segunda opinión o trabaja en pareja
+  usa un modelo de un proveedor distinto al del autor. Cuenta el modelo que respondió,
+  no el nombre del agente. Si no queda ninguno, recibes un solo rechazo que enumera los
+  agentes y explica por qué no sirve cada uno. Nunca se hace una revisión del mismo
+  proveedor sin avisar. En un relevo se puede seguir con el mismo proveedor, así que
+  quedarse sin cuota nunca para el trabajo.
+- **Modelos, no solo agentes.** Cada agente queda vinculado al modelo que indiques.
+  Antigravity y Hermes Agent pueden ejecutar modelos de varios proveedores, así que solo
+  participan cuando les fijas uno. Si no indicas ninguno para OpenCode, usa el que tiene
+  configurado.
+- **Sin archivo, sin sorpresas.** Si falta el archivo, Codex y Claude Code se revisan entre
+  sí con el mismo peso.
 
 ## Anoche le grité a mi agente. Tomó apuntes.
 
@@ -227,8 +269,10 @@ for this project. Check that `sno reach pair --help` works and tell me what is m
 before installing anything else.
 ```
 
-Agentes compatibles con Sno Station: Claude Code, Codex, Cursor, Hermes Agent y OpenClaw. Cada skill declara
-lo que necesita del agente. La instalación usa esa declaración para instalarla completa, instalarla en una
+Agentes compatibles con Sno Station: Claude Code, Codex, Antigravity, Grok Build, OpenCode,
+Hermes Agent, Cursor y OpenClaw. Los seis primeros participan en la selección de quién revisa y
+quién toma el relevo. Cada skill declara lo que necesita del agente. La instalación usa esa
+declaración para instalarla completa, instalarla en una
 versión reducida u omitirla cuando el agente no puede ejecutarla.
 
 Las actualizaciones llegan solas: `sno` se actualiza cuando encuentra una versión más nueva. La lista
@@ -272,7 +316,7 @@ completo con enlaces está en [skills/README.md](../../skills/README.md).
 
 *Los compañeros se revisan el trabajo entre sí, y nada cuenta como terminado hasta que pasa la auditoría.*
 
-#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — un revisor del otro proveedor, y vuelta a corregir hasta que quede limpio
+#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — un revisor de otro proveedor, y vuelta a corregir hasta que quede limpio
 
 - **Independiente de verdad.** La revisión corre en una sesión nueva sin nada de la
   conversación del autor, y solo cuenta una respuesta de otro proveedor. No hay alternativa
@@ -487,7 +531,7 @@ despertar a otro agente para que los lea. Sin daemon, sin servidor.
 - **Actúa mientras quien entrega sigue vivo.** Vigila la cuota restante cada pocos minutos y hace
   el relevo al llegar a un umbral, no después del rechazo, cuando ya es tarde para escribir el
   encargo.
-- **En cualquier dirección:** de Codex a Claude Code, o de Claude Code a Codex.
+- **Selección de agentes:** Las revisiones y los relevos usan `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` con `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode`. El relevo puede quedarse en el mismo proveedor.
 - **Acotado:** se dispara una vez, y puedes limitar cuánto dura la vigilancia.
 - **Una red para ventanas perdidas:** si se perdió la ventana, `sno rotate-agent-resume` arranca
   al reemplazo desde el registro de progreso en disco.
@@ -499,8 +543,9 @@ Necesita las dos CLI con sesión iniciada y tmux.
 
 - **Acaba con la peor costumbre:** enterarte de que te quedaste sin cuota haciendo una llamada
   real y leyendo el error.
-- **Lee Claude Code y Codex a la vez** en unos ocho segundos, y te dice cuándo se restablece la
-  cuota.
+- **Consulta la cuota de cada agente de la tabla de rutas:** Claude Code, Codex, Antigravity,
+  Grok Build, Hermes Agent y OpenCode. Te dice cuándo se restablece cada cuota. Claude
+  ahora responde en menos de un segundo.
 - **Honesta con los números viejos:** comprueba si la lectura es actual o la última conocida, y
   dice cuál es.
 - **Nunca consulta por su cuenta,** así que nunca se gana un límite de peticiones propio.
@@ -546,9 +591,9 @@ hacerse a una hora en la que no vas a estar.
 - **Discutido antes de que te llegue.** El revisor lee el resultado y los archivos cambiados y
   responde con defectos concretos o con un "sin defectos" explícito; los dos siguen pasándose
   correcciones y revisiones entre ellos, y tu agente consulta al revisor antes de darlo por limpio.
-- **Te dice qué tipo de revisión recibiste.** Con sesión en dos proveedores, la revisión viene del
-  otro. Con sesión en uno solo, la pareja funciona igual y te avisa de que la revisión se quedó
-  dentro de ese proveedor.
+- **Siempre dos proveedores.** La tabla de rutas elige al agente que hace el trabajo y a un
+  revisor de otro proveedor. Si no hay otro proveedor disponible, se rechaza el emparejamiento
+  antes de arrancar a nadie y se indica por qué se descartó a cada agente.
 - **No lo da por limpio antes de tiempo.** Una primera revisión con hallazgos se informa como
   abierta; sin tercer revisor, y sin una segunda pareja porque la primera revisión todavía no
   había llegado.

@@ -58,6 +58,9 @@ missing`; fix the `tools` line first.
 
 ## Limits
 
+Review and takeover use `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` with `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode`.
+For a missing candidate, read the picker's `skipped[]` reasons.
+
 `sno medic` does not prove that an agent can answer a prompt or that a seat delivers a message: for a live
 receiver test before a vendor switch use `rotate-agent-preflight` (the `rotate-agent` skill), and for a
 single unit's behaviour use that unit's own self-test.

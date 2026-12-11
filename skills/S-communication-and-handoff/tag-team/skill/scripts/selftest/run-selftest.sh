@@ -32,11 +32,10 @@ rules = {
     "check agents before reporting": "Check before you report: `sno reach seats --json` for the two addresses, then `sno reach watch <address> --timeout 60 --idle 10` on each. Tell the person what you saw and give the two `view:` lines.",
     "do not restart the pair": "Do not start the pair again.",
     "no additional reviewer during fixes": "Do not start a third reviewer and do not run `peer-review` on the same change while the pair is still exchanging fixes.",
-    "disclose single vendor review": "The pair still builds and reviews; tell the person that this review is not a cross-vendor review. The line does not say why, so do not add a reason.",
     "missing sno means install Sno Station": "If the `sno` command itself is missing, Sno Station is not installed: stop and point the person to its install instructions at https://github.com/sno-ai/sno-station.",
-    "missing pair means update Reach": "If `sno` runs but `pair` is not a known verb, its Reach program is older than 2.1.7 and `sno setup` updates it.",
+    "missing pair means update Reach": "If `sno` runs but `pair` is not a known verb, its Reach program is older than required and `sno setup` updates it.",
     "do not imitate the pair in either case": "In both cases do not imitate the pair by hand.",
-    "relay unavailable agent reasons without guessing": "`no usable signed-in agent found; no agents started`: nothing was selected. The lines printed just before it name each agent and why it was passed over (`CLI unavailable`, or `login signed out` or `unknown`). Pass those lines on as printed; do not guess a cause they do not state, and do not retry.",
+    "relay unavailable agent reasons": "`no different-vendor pair available; no agents started`: report the agents and reasons printed by the command.",
 }
 
 
@@ -66,9 +65,9 @@ def check(path):
     checks = {
         "name is tag-team": header.get("name") == "tag-team",
         "nonblank description": isinstance(description, str) and bool(description.strip()),
-        "reach minimum version 2.1.7": isinstance(programs, list) and any(
+        "reach minimum version 2.7": isinstance(programs, list) and any(
             isinstance(item, dict) and item.get("name") == "reach"
-            and item.get("min_version") == "2.1.7" for item in programs
+            and item.get("min_version") == "2.7" for item in programs
         ),
         "required shell slot": isinstance(harness, list) and any(
             isinstance(item, dict) and item.get("slot") == "4.shell"

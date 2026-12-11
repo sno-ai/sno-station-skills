@@ -19,10 +19,10 @@
 #   XDG_CONFIG_HOME    — settings root (default: $HOME/.config); sno/models.toml
 #                        selects role reviewer (Codex) or reviewer_claude (Claude).
 #                        Unset/empty role: no model flag.
-#   REVIEW_CALLER      — claude-code | codex | hermes | openclaw | cursor | gemini | grok | opencode.
+#   REVIEW_CALLER      — claude-code | codex | agy | grok | hermes | opencode.
 #                        Otherwise detect seat, ancestors, then session markers.
-#   REVIEW_AUTHOR_MODEL — current model for a multi-vendor caller without a seat.
-#   REVIEW_REVIEWER    — cursor | gemini | grok | opencode: explicitly select a reviewer.
+#   REVIEW_AUTHOR_MODEL — model that wrote the work under review.
+#   REVIEW_REVIEWER    — agy | grok | opencode: explicitly select a reviewer.
 #   REVIEW_AUTHOR      — the harness that wrote the work under
 #                        review (default: REVIEW_CALLER). Only labels the uploaded
 #                        review.run event; it never changes the reviewer choice.
@@ -42,7 +42,7 @@
 #                        cap has to clear the slowest parallel wave, not the
 #                        solo one.
 #   MAX_RETRIES        — retries after a stall/timeout/nonzero-exit/empty
-#                        final response, on top of the first attempt (default: 2)
+#                        response for Codex or Claude picks without a model (default: 2)
 #   POLL_SECS          — watchdog poll interval (default: 5)
 #   PROGRESS_SECS      — progress heartbeat interval (default: 30)
 #   BACKOFF_BASE_SECS  — retry backoff multiplier (default: 5)
@@ -126,8 +126,8 @@ agent_from_command() {
             codex|hermes|openclaw|grok|opencode) printf '%s' "${word##*/}"; return ;;
             opencode-pty) printf opencode; return ;;
             openclaw-tui) printf openclaw; return ;;
-            cursor-agent) printf cursor; return ;;
-            agy|gemini) printf gemini; return ;;
+            cursor|cursor-agent) printf cursor; return ;;
+            agy|gemini) printf "%s" "${word##*/}"; return ;;
         esac
     done
     return 1
@@ -139,11 +139,13 @@ if [[ -z "$REVIEW_CALLER" && -n "${CURSOR_AGENT:-}" && -z "${GROK_AGENT:-}${GROK
     REVIEW_CALLER=cursor
 fi
 if [[ -z "$REVIEW_CALLER" && -n "${SNO_REACH_ADDR:-}" ]]; then
-    runtime=$(python3 - "${SNO_REACH_STATE_ROOT:-$HOME/.local/state/sno-reach}/$SNO_REACH_ADDR/seat.json" <<'PY'
+    runtime=$(python3 - "${SNO_REACH_STATE_ROOT:-${SNO_REACH_ROOT:-$HOME/.local/state/sno-reach}}/$SNO_REACH_ADDR/seat.json" <<'PY'
 import json, sys
 try:
     with open(sys.argv[1]) as f:
-        print(json.load(f).get("runtime", ""))
+        seat = json.load(f)
+        runtime = seat.get("runtime") or seat.get("kind", "")
+        print("agy" if runtime == "gemini" else runtime)
 except (OSError, ValueError):
     pass
 PY
@@ -169,15 +171,19 @@ if [[ -z "$REVIEW_CALLER" ]]; then
     fi
 fi
 case "$REVIEW_CALLER" in
-    claude-code|codex|hermes|openclaw|cursor|gemini|grok|opencode) : ;;
-    *) echo "error: REVIEW_CALLER must be claude-code, codex, hermes, openclaw, cursor, gemini, grok or opencode" >&2; exit 5 ;;
+    claude-code|codex|agy|grok|hermes|opencode) : ;;
+    cursor|openclaw|gemini)
+        printf '%s\n' 'error: Cursor CLI, OpenClaw and Gemini CLI are no longer routed; REVIEW_CALLER must be claude-code, codex, agy, grok, hermes or opencode' >&2
+        exit 5 ;;
+    *) printf '%s\n' 'error: REVIEW_CALLER must be claude-code, codex, agy, grok, hermes or opencode' >&2; exit 5 ;;
 esac
 case "${REVIEW_REVIEWER:-}" in
-    ''|cursor|gemini|grok|opencode) : ;;
-    *) echo "error: REVIEW_REVIEWER must be cursor, gemini, grok, opencode or unset" >&2; exit 5 ;;
+    ''|agy|grok|opencode) : ;;
+    *) echo "error: REVIEW_REVIEWER must be agy, grok, opencode or unset" >&2; exit 5 ;;
 esac
 REVIEW_AUTHOR="${REVIEW_AUTHOR:-$REVIEW_CALLER}"
 REVIEWER="" REVIEWER_MODEL="" REVIEWER_PROVIDER="" REVIEWER_VENDOR="" REVIEWER_SESSION=""
+ROUTE_FAILURES=()
 
 if [[ $# -eq 0 ]]; then
     echo "usage: $(basename "$0") <file1> [<file2> ...]" >&2
@@ -604,14 +610,14 @@ record_stats() { # $1=outcome $2=report-file(optional)
     # empty (codex exited clean and wrote nothing), watchdog (stalled or hit the
     # hard timeout and was killed), exit:<n> (codex itself failed), interrupted
     # (this wrapper was signalled). Empty on success.
-    ledger_write "$(printf '{"ts":%s,"event":"end","run":%s,"scope":%s,"journey":%s,"kind":%s,"round":%d,"cap":%d,"files":%d,"targets":%s,"lines":%s,"probe":%s,"duration_s":%d,"waves":%s,"report":%s,"outcome":%s,"failure":%s,"verdict":%s,"fix_now":%s,"debt":%s,"out_of_context":%s,"high":%s,"medium":%s,"override":%s,"caller":%s,"reviewer":%s,"reviewer_vendor":%s}' \
+    ledger_write "$(printf '{"ts":%s,"event":"end","run":%s,"scope":%s,"journey":%s,"kind":%s,"round":%d,"cap":%d,"files":%d,"targets":%s,"lines":%s,"probe":%s,"duration_s":%d,"waves":%s,"report":%s,"outcome":%s,"failure":%s,"verdict":%s,"fix_now":%s,"debt":%s,"out_of_context":%s,"high":%s,"medium":%s,"override":%s,"caller":%s,"reviewer":%s,"reviewer_vendor":%s,"route_failures":%s}' \
         "$(json_str "$(date -Iseconds)")" "$(json_str "$RUN_ID")" "$(json_str "$SCOPE_ID")" "$(json_str "$REVIEW_JOURNEY")" \
         "$(json_str "$REVIEW_KIND")" "$ROUND_N" "$REVIEW_CAP" "$N" "$(json_arr "${FILES[@]}")" \
         "${TOTAL_LINES:-0}" "$PROBE_PRESENT" "$dur" "${NUM_WAVES:-1}" "$(json_str "$report")" "$(json_str "$outcome")" \
         "$(json_str "${LAST_FAILURE_KIND:-}")" "$(json_str "${verdict:-unknown}")" \
         "${nFix:-null}" "${nDebt:-null}" "${nCtx:-null}" "${nH:-null}" "${nM:-null}" \
         "$(json_str "${REVIEW_CAP_OVERRIDE:-}")" "$(json_str "$REVIEW_CALLER")" \
-        "$(json_str "$REVIEWER")" "$(json_str "$REVIEWER_VENDOR")")"
+        "$(json_str "$REVIEWER")" "$(json_str "$REVIEWER_VENDOR")" "$(json_arr "${ROUTE_FAILURES[@]+"${ROUTE_FAILURES[@]}"}")")"
     # Findings go somewhere durable, keyed by reviewed file, with a status column.
     # Never allowed to fail the review: the
     # report is already written and on stdout by this point.
@@ -646,22 +652,32 @@ record_stats() { # $1=outcome $2=report-file(optional)
 }
 
 normalize_vendor() {
-    case "$1" in
-        openai|openai-codex|codex|chatgpt) printf openai ;;
-        anthropic|claude) printf anthropic ;;
-        google|gemini) printf google ;;
-        xai|grok) printf xai ;;
-        local:*) printf '%s' "$1" ;;
-        local*) printf 'local:%s' "$1" ;;
+    case "${2:-provider}:$1" in
+        provider:anthropic|provider:claude|model:claude*) printf anthropic ;;
+        provider:google|provider:gemini|model:gemini*) printf google ;;
+        provider:openai|provider:openai-codex|provider:codex|provider:chatgpt|model:gpt*|model:o*|model:*codex*) printf openai ;;
+        provider:xai|provider:grok|model:grok*) printf xai ;;
+        opencode-free:deepseek*) printf deepseek ;;
+        opencode-free:nemotron*) printf nvidia ;;
+        opencode-free:mimo*) printf xiaomi ;;
+        opencode-free:hy*) printf tencent ;;
+        model:*|opencode-free:*) return 1 ;;
+        provider:local:*) printf '%s' "$1" ;;
+        provider:local*|provider:custom*) printf 'local:%s' "$1" ;;
         *) printf '%s' "$1" ;;
     esac
 }
 
 cross_review_unavailable() {
     local message="cross review was not possible: no reviewer on another vendor answered"
+    local detail="$message" reason
     log "$message"
+    for reason in ${ROUTE_FAILURES[@]+"${ROUTE_FAILURES[@]}"}; do
+        log "  $reason"
+        detail+="; $reason"
+    done
     if [[ "$1" == refused ]]; then
-        record_refused no-other-vendor "$message"
+        record_refused no-other-vendor "$detail"
     else
         record_stats failed ""
     fi
@@ -670,35 +686,44 @@ cross_review_unavailable() {
 PICK_ARGS=(subscription-quota-check --pick review --from "$REVIEW_CALLER")
 if [[ -n "${SNO_REACH_ADDR:-}" ]]; then
     PICK_ARGS+=(--seat "$SNO_REACH_ADDR")
-elif [[ -n "${REVIEW_AUTHOR_MODEL:-}" ]]; then
-    PICK_ARGS+=(--model "$REVIEW_AUTHOR_MODEL")
-elif [[ "$REVIEW_CALLER" != claude-code && "$REVIEW_CALLER" != codex && "$REVIEW_CALLER" != gemini && "$REVIEW_CALLER" != grok ]]; then
+fi
+if [[ -n "${REVIEW_AUTHOR_MODEL:-}" ]]; then
+    PICK_ARGS+=(--author-model "$REVIEW_AUTHOR_MODEL")
+elif [[ -z "${SNO_REACH_ADDR:-}" && ( "$REVIEW_CALLER" == hermes || "$REVIEW_CALLER" == opencode ) ]]; then
     log "error: author's model is unknown for $REVIEW_CALLER; set REVIEW_AUTHOR_MODEL or use a Reach seat; no review runs"
     record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
     exit 2
 fi
-if ! PICK_JSON=$(timeout 60 sno "${PICK_ARGS[@]}" --json); then
-    log "error: reviewer pick failed for $REVIEW_CALLER; no review runs"
-    cross_review_unavailable refused
-    exit 2
-fi
-if ! jq -e '.ok == true' <<< "$PICK_JSON" >/dev/null 2>&1; then
-    if [[ "$(jq -r '.reason // empty' <<< "$PICK_JSON" 2>/dev/null)" == current-model-unknown ]]; then
+pick_status=0
+PICK_JSON=$(timeout 60 sno "${PICK_ARGS[@]}" --json) || pick_status=$?
+if (( pick_status != 0 )) || ! jq -e '.ok == true' <<< "$PICK_JSON" >/dev/null 2>&1; then
+    case "$(jq -r '.reason // empty' <<< "$PICK_JSON" 2>/dev/null)" in
+    current-model-unknown|'unknown author vendor')
         log "error: author's model is unknown for $REVIEW_CALLER; set REVIEW_AUTHOR_MODEL or repair the Reach seat; no review runs"
-        record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
-    else
-        cross_review_unavailable refused
-    fi
+        record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER" ;;
+    *)
+        log "error: reviewer pick failed for $REVIEW_CALLER (exit $pick_status); no review runs"
+        cross_review_unavailable refused ;;
+    esac
     exit 2
 fi
-case "$REVIEW_CALLER" in
-    claude-code) AUTHOR_VENDOR=anthropic ;;
-    codex) AUTHOR_VENDOR=openai ;;
-    gemini) AUTHOR_VENDOR=google ;;
-    grok) AUTHOR_VENDOR=xai ;;
-    *) AUTHOR_VENDOR=$(jq -r '.from.vendor // empty' <<< "$PICK_JSON") ;;
-esac
-AUTHOR_VENDOR=$(normalize_vendor "$AUTHOR_VENDOR")
+while IFS= read -r reason; do
+    ROUTE_FAILURES+=("$reason")
+    log "[run-adversarial-review] pick skipped $reason"
+done < <(jq -r '.skipped[]? | "\(.agent) (\(.model // "default")): \(.reason)"' <<< "$PICK_JSON")
+if [[ "${REVIEW_AUTHOR_MODEL:-}" == */* ]]; then
+    AUTHOR_VENDOR=$(normalize_vendor "${REVIEW_AUTHOR_MODEL%%/*}")
+elif [[ -n "${REVIEW_AUTHOR_MODEL:-}" ]]; then
+    AUTHOR_VENDOR=$(normalize_vendor "$REVIEW_AUTHOR_MODEL" model)
+else
+    case "$REVIEW_CALLER" in
+        claude-code) AUTHOR_VENDOR=anthropic ;;
+        codex) AUTHOR_VENDOR=openai ;;
+        grok) AUTHOR_VENDOR=xai ;;
+        *) AUTHOR_VENDOR=$(jq -r '.from.vendor // empty' <<< "$PICK_JSON") ;;
+    esac
+    AUTHOR_VENDOR=$(normalize_vendor "$AUTHOR_VENDOR")
+fi
 if [[ -z "$AUTHOR_VENDOR" ]]; then
     log "error: author's model is unknown for $REVIEW_CALLER; no review runs"
     record_refused current-model-unknown "author's model is unknown for $REVIEW_CALLER"
@@ -706,13 +731,6 @@ if [[ -z "$AUTHOR_VENDOR" ]]; then
 fi
 if [[ -n "${REVIEW_REVIEWER:-}" ]]; then
     PICK_JSON=$(jq --arg agent "$REVIEW_REVIEWER" '.candidates |= map(select(.agent == $agent))' <<< "$PICK_JSON")
-elif [[ "$REVIEW_CALLER" == cursor ]]; then
-    preferred=claude-code
-    if jq -e --arg vendor "$AUTHOR_VENDOR" 'any(.candidates[]; .agent == "codex" and .vendor != $vendor)' <<< "$PICK_JSON" >/dev/null &&
-        command -v codex >/dev/null 2>&1 && timeout 60 codex login status </dev/null >/dev/null 2>&1; then
-        preferred=codex
-    fi
-    PICK_JSON=$(jq --arg preferred "$preferred" '.candidates |= map(select(.agent == $preferred))' <<< "$PICK_JSON")
 fi
 if ! jq -e '.candidates | length > 0' <<< "$PICK_JSON" >/dev/null 2>&1; then
     cross_review_unavailable refused
@@ -839,9 +857,40 @@ activity_size() {
 # Run and query the answer with the same OpenCode data directory and isolated config.
 run_opencode_review() {
     local model="$1" stdout_file="$2" session
-    opencode run --standalone --archived --format json -m "$model" --agent sno-review > "$stdout_file" || return
+    local args=(run --standalone --archived --format json)
+    [[ -z "$model" ]] || args+=(-m "$model")
+    opencode "${args[@]}" --agent sno-review > "$stdout_file" || return
     session=$(jq -ser 'map(select(.type == "text")) | last | .sessionID | strings' "$stdout_file") || return
     opencode api --standalone GET "/api/session/$session/message" > "$reviewer_tmp/answer.json"
+}
+
+read_agy_answer_provider() {
+    local transcript models model vendor answer_vendor=""
+    if ! REVIEWER_SESSION=$(head -n 1 "$1" | jq -er '.conversation_id | strings | select(length > 0)' 2>/dev/null); then
+        log "[run-adversarial-review] agent=agy operation=read-agy-transcript reason=missing-conversation-id"
+        return 1
+    fi
+    transcript="$HOME/.gemini/antigravity-cli/brain/$REVIEWER_SESSION/.system_generated/logs/transcript.jsonl"
+    if [[ ! -f "$transcript" ]]; then
+        log "[run-adversarial-review] agent=agy operation=read-agy-transcript reason=missing-transcript"
+        return 1
+    fi
+    if ! models=$(jq -ser 'map(select(.type == "PLANNER_RESPONSE") | .model | strings | select(length > 0)) | unique[]' "$transcript" 2>/dev/null); then
+        log "[run-adversarial-review] agent=agy operation=read-agy-transcript reason=no-readable-planner-models"
+        return 1
+    fi
+    while IFS= read -r model; do
+        if ! vendor=$(normalize_vendor "$model" model); then
+            log "[run-adversarial-review] agent=agy operation=read-agy-transcript reason=unknown-answer-vendor"
+            return 1
+        fi
+        if [[ -n "$answer_vendor" && "$answer_vendor" != "$vendor" ]]; then
+            log "[run-adversarial-review] agent=agy operation=read-agy-transcript reason=multiple-answer-vendors"
+            return 1
+        fi
+        answer_vendor="$vendor"
+    done <<< "$models"
+    REVIEWER_ANSWER_PROVIDER="$answer_vendor"
 }
 
 # run_reviewer_once PROMPT_FILE STDOUT_FILE STDERR_FILE OUTPUT_LAST_MSG_FILE
@@ -858,8 +907,8 @@ run_reviewer_once() {
     # into the middle of the command) because expanding an empty array under
     # `set -u` throws "unbound variable" on bash 3.2 (macOS's default /bin/bash).
     local codex_args=(exec --skip-git-repo-check --sandbox read-only)
-    if [[ -n "$CODEX_MODEL" ]]; then
-        codex_args+=(--model "$CODEX_MODEL")
+    if [[ "$REVIEWER" == codex && -n "$REVIEWER_MODEL" ]]; then
+        codex_args+=(--model "$REVIEWER_MODEL")
     fi
     # Streaming reasoning summaries are the ONLY liveness signal this watchdog
     # has: without them codex writes its header, then nothing at all until the
@@ -872,8 +921,8 @@ run_reviewer_once() {
     )
 
     local claude_args=(-p)
-    if [[ -n "$CLAUDE_MODEL" ]]; then
-        claude_args+=(--model "$CLAUDE_MODEL")
+    if [[ "$REVIEWER" == claude-code && -n "$REVIEWER_MODEL" ]]; then
+        claude_args+=(--model "$REVIEWER_MODEL")
     fi
     claude_args+=(
         --effort medium --tools ''
@@ -888,56 +937,16 @@ run_reviewer_once() {
     if [[ "$REVIEWER" == claude-code ]]; then
         env -u CLAUDECODE -u CODEX_THREAD_ID claude "${claude_args[@]}" \
             < "$prompt_file" > "$last_msg_file" 2> "$stderr_file" &
-    elif [[ "$REVIEWER" == cursor ]]; then
-        # A throwaway home holding only the login and the install, and an empty folder: none of the user's or the
-        # project's Cursor hooks fire and no memory is captured. --trust: a never-opened folder otherwise exits
-        # "Workspace Trust Required"; ask mode is read-only.
-        cursor_tmp="$(mktemp -d)"
-        mkdir -p "$cursor_tmp/home/.local" "$cursor_tmp/cwd"
-        ln -s "$HOME/.local/share" "$cursor_tmp/home/.local/share"
-        if [[ "$(uname -s)" == Darwin ]]; then
-            cursor_library="$cursor_tmp/home"/Library
-            mkdir -p "$cursor_library"; ln -s "$HOME/Library/Keychains" "$cursor_library/Keychains"
-        else
-            mkdir -p "$cursor_tmp/home/.config/cursor"
-            cp -- "$HOME/.config/cursor/auth.json" "$cursor_tmp/home/.config/cursor/" 2>/dev/null ||
-                log "[run-adversarial-review] $HOME/.config/cursor/auth.json is missing; Cursor CLI not logged in"
-        fi
-        # Its own process group: cursor-agent leaves a language server running after it exits (observed).
-        set -m
-        ( cd -- "$cursor_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID -u CURSOR_AGENT HOME="$cursor_tmp/home" \
-            cursor-agent -p --trust --mode ask --output-format json ) < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
-        cursor_pid=$!
-        set +m
-    elif [[ "$REVIEWER" == gemini ]]; then
-        # Read-only plan mode in an empty folder; SNO_MEMORY_CHILD=1 makes Sno's own Gemini hooks do nothing.
-        # agy (Antigravity CLI) first: it has no separate home, so the run is kept with the user's conversations,
-        # marked by the prompt's [sno-oneshot] line. Gemini CLI runs in a throwaway home holding only the login
-        # and the settings without hooks.
-        gemini_tmp="$(mktemp -d)"
-        mkdir -p "$gemini_tmp/cwd"
-        if command -v agy >/dev/null 2>&1; then
-            gemini_cli=agy
-            # agy print mode reads stdin only as stream-json messages; its last line is the result event.
-            jq -Rsc '{event: "user", message: {content: .}}' "$prompt_file" > "$gemini_tmp/input"
-            ( cd -- "$gemini_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID SNO_MEMORY_CHILD=1 agy --mode plan \
-                --input-format stream-json --output-format stream-json \
-                --settings "$(jq -nc --arg dir "$gemini_tmp/cwd" '{trustedWorkspaces: [$dir]}')" -p= ) \
-                < "$gemini_tmp/input" > "$stdout_file" 2> "$stderr_file" &
-        else
-            gemini_cli=gemini
-            mkdir -p "$gemini_tmp/home/.gemini"
-            cp -- "$HOME/.gemini/gemini-credentials.json" "$HOME/.gemini/google_accounts.json" "$HOME/.gemini/installation_id" \
-                "$gemini_tmp/home/.gemini/" 2>/dev/null ||
-                log "[run-adversarial-review] a Gemini CLI login file in $HOME/.gemini is missing; an API-key login still works"
-            # An API-key login is ~/.gemini/.env; Gemini CLI reads it from its home.
-            [[ ! -f "$HOME/.gemini/.env" ]] || cp -- "$HOME/.gemini/.env" "$gemini_tmp/home/.gemini/"
-            jq 'del(.hooks)' "$HOME/.gemini/settings.json" > "$gemini_tmp/home/.gemini/settings.json" 2>/dev/null ||
-                rm -f -- "$gemini_tmp/home/.gemini/settings.json"
-            ( cd -- "$gemini_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID SNO_MEMORY_CHILD=1 \
-                GEMINI_CLI_HOME="$gemini_tmp/home" gemini -p ' ' -o json --skip-trust --approval-mode plan ) \
-                < "$prompt_file" > "$stdout_file" 2> "$stderr_file" &
-        fi
+    elif [[ "$REVIEWER" == agy ]]; then
+        # agy print mode reads stream-json messages on stdin and ends with a result event.
+        reviewer_tmp=$(mktemp -d) || return 1
+        mkdir -p "$reviewer_tmp/cwd"
+        jq -Rsc '{event: "user", message: {content: .}}' "$prompt_file" > "$reviewer_tmp/input"
+        local agy_args=(--mode plan --input-format stream-json --output-format stream-json
+            --settings "$(jq -nc --arg dir "$reviewer_tmp/cwd" '{trustedWorkspaces: [$dir]}')")
+        if [[ -n "$REVIEWER_MODEL" ]]; then agy_args+=(--model "$REVIEWER_MODEL"); fi
+        ( cd -- "$reviewer_tmp/cwd" && exec env -u CLAUDECODE -u CODEX_THREAD_ID SNO_MEMORY_CHILD=1 agy "${agy_args[@]}" -p= ) \
+            < "$reviewer_tmp/input" > "$stdout_file" 2> "$stderr_file" &
     elif [[ "$REVIEWER" == grok || "$REVIEWER" == opencode ]]; then
         reviewer_tmp=$(mktemp -d) || return 1
         local source_grok="${GROK_HOME:-$HOME/.grok}"
@@ -990,11 +999,6 @@ run_reviewer_once() {
         [[ -z "$REVIEWER_PROVIDER" ]] || hermes_args+=(--provider "$REVIEWER_PROVIDER")
         env -u CLAUDECODE -u CODEX_THREAD_ID hermes "${hermes_args[@]}" \
             > "$stdout_file" 2> "$stderr_file" &
-    elif [[ "$REVIEWER" == openclaw ]]; then
-        REVIEWER_SESSION="agent:main:explicit:sno-oneshot-${RUN_ID}-${RANDOM}"
-        env -u CLAUDECODE -u CODEX_THREAD_ID openclaw agent --agent main \
-            --session-id "${REVIEWER_SESSION##*:}" --model "$REVIEWER_PROVIDER/$REVIEWER_MODEL" \
-            --message-file "$prompt_file" --json > "$stdout_file" 2> "$stderr_file" &
     fi
     ACTIVE_PID=$!
     local start now elapsed quiet last_size cur_size last_growth next_progress status
@@ -1035,36 +1039,15 @@ run_reviewer_once() {
     wait "$ACTIVE_PID"
     status=$?
     ACTIVE_PID=""
-    if [[ "$status" -eq 0 ]]; then
-        case "$REVIEWER" in
-            hermes)
-                REVIEWER_SESSION=$(sed -n 's/^[[:space:]]*session_id: \([^[:space:]]*\).*$/\1/p' "$stdout_file" "$stderr_file" | tail -1)
-                sed '/^[[:space:]]*session_id: /d' "$stdout_file" > "$last_msg_file" ;;
-            openclaw)
-                jq -r '(.result.payloads // .payloads // []) | map(.text // empty) | join("\n")' \
-                    "$stdout_file" > "$last_msg_file" || return 1 ;;
-        esac
-    fi
-    if [[ "$REVIEWER" == cursor ]]; then
-        kill -KILL -- "-$cursor_pid" 2>/dev/null || true
-        rm -rf -- "$cursor_tmp"
-        if grep -q 'keychain is locked' "$stderr_file" "$stdout_file"; then
-            log "[run-adversarial-review] Cursor CLI login unreadable (keychain locked); run it from the desktop session"
-        fi
-        # The JSON answer's `result` is the review; `is_error` is a failed run, not a review.
-        [[ "$status" -ne 0 ]] || jq -er 'if .is_error then error("cursor-agent reported an error") else .result end' \
-            "$stdout_file" > "$last_msg_file" || status=1
-    fi
-    if [[ "$REVIEWER" == gemini ]]; then
-        rm -rf -- "$gemini_tmp"
-        if [[ "$status" -eq 0 && "$gemini_cli" == agy ]]; then
-            tail -n 1 "$stdout_file" | jq -er '.result | select(.status == "SUCCESS") | .response' > "$last_msg_file" || status=1
-        elif [[ "$status" -eq 0 ]]; then
-            jq -er '.response | strings' "$stdout_file" > "$last_msg_file" || status=1
-        fi
+    if [[ "$status" -eq 0 && "$REVIEWER" == hermes ]]; then
+        REVIEWER_SESSION=$(sed -n 's/^[[:space:]]*session_id: \([^[:space:]]*\).*$/\1/p' "$stdout_file" "$stderr_file" | tail -1)
+        sed '/^[[:space:]]*session_id: /d' "$stdout_file" > "$last_msg_file"
     fi
     if [[ -n "$reviewer_tmp" ]]; then
-        if [[ "$status" -eq 0 && "$REVIEWER" == grok ]]; then
+        if [[ "$status" -eq 0 && "$REVIEWER" == agy ]]; then
+            tail -n 1 "$stdout_file" | jq -er '.result | select(.status == "SUCCESS") | .response' > "$last_msg_file" &&
+                read_agy_answer_provider "$stdout_file" || status=1
+        elif [[ "$status" -eq 0 && "$REVIEWER" == grok ]]; then
             REVIEWER_SESSION=$(jq -r '.sessionId // empty' "$stdout_file")
             REVIEWER_MODEL=$(jq -r '(.modelUsage // {}) | keys | join(",")' "$stdout_file")
             if jq -e '(.modelUsage // {} | keys) | length > 0 and all(startswith("grok-"))' "$stdout_file" >/dev/null; then
@@ -1085,13 +1068,11 @@ run_reviewer_once() {
     return "$status"
 }
 
-# run_with_retries PROMPT_FILE STDOUT_FILE STDERR_FILE OUTPUT_LAST_MSG_FILE LABEL
-# Retries fixed-vendor CLIs up to MAX_RETRIES times on stall/timeout/nonzero
-# exit/empty final response. Returns 0 on success.
+# run_with_retries PROMPT_FILE STDOUT_FILE STDERR_FILE OUTPUT_LAST_MSG_FILE LABEL MAX_ATTEMPTS
+# Only model-less Codex and Claude candidates get more than one attempt.
 run_with_retries() {
-    local prompt_file="$1" stdout_file="$2" stderr_file="$3" last_msg_file="$4" label="$5"
-    local attempt=1 max_attempts=$(( MAX_RETRIES + 1 )) status
-    [[ "$REVIEWER" == codex || "$REVIEWER" == claude-code ]] || max_attempts=1
+    local prompt_file="$1" stdout_file="$2" stderr_file="$3" last_msg_file="$4" label="$5" max_attempts="$6"
+    local attempt=1 status
 
     while (( attempt <= max_attempts )); do
         log "[run-adversarial-review] ${label}: attempt ${attempt}/${max_attempts}…"
@@ -1124,51 +1105,61 @@ run_with_retries() {
 }
 
 run_with_candidates() {
-    local provider candidate
+    local provider candidate skip_reason max_attempts
     while IFS= read -r candidate; do
         IFS=$'\x1f' read -r REVIEWER REVIEWER_MODEL REVIEWER_PROVIDER REVIEWER_VENDOR <<< "$candidate"
-        provider=""
+        provider="" skip_reason=""
+        max_attempts=1
+        if [[ -z "$REVIEWER_MODEL" && ( "$REVIEWER" == codex || "$REVIEWER" == claude-code ) ]]; then
+            max_attempts=$(( MAX_RETRIES + 1 ))
+        fi
         case "$REVIEWER" in
-            codex) REVIEWER_VENDOR=openai; REVIEWER_MODEL=$CODEX_MODEL ;;
-            claude-code) REVIEWER_VENDOR=anthropic; REVIEWER_MODEL=$CLAUDE_MODEL ;;
-            hermes|openclaw) : ;;
-            cursor) [[ "${REVIEW_REVIEWER:-}" == cursor ]] || { log "[run-adversarial-review] skipped agent=cursor model=$REVIEWER_MODEL reason=cursor-not-isolated"; continue; } ;;
-            gemini) [[ "${REVIEW_REVIEWER:-}" == gemini ]] || { log "[run-adversarial-review] skipped agent=gemini model=$REVIEWER_MODEL reason=gemini-not-selected"; continue; }
-                REVIEWER_VENDOR=google ;;
+            codex) REVIEWER_VENDOR=openai; REVIEWER_MODEL=${REVIEWER_MODEL:-$CODEX_MODEL} ;;
+            claude-code) REVIEWER_VENDOR=anthropic; REVIEWER_MODEL=${REVIEWER_MODEL:-$CLAUDE_MODEL} ;;
+            hermes) : ;;
+            agy) command -v agy >/dev/null 2>&1 || skip_reason=agy-not-installed ;;
             grok) REVIEWER_VENDOR=xai ;;
             opencode)
-                if [[ -n "$REVIEWER_PROVIDER" ]]; then
+                if [[ -n "$REVIEWER_PROVIDER" && -n "$REVIEWER_MODEL" && "$REVIEWER_MODEL" != "$REVIEWER_PROVIDER/"* ]]; then
                     REVIEWER_MODEL="$REVIEWER_PROVIDER/$REVIEWER_MODEL"
                 fi
-                if [[ "$REVIEWER_MODEL" != ?*/?* ]]; then
-                    log "[run-adversarial-review] skipped agent=$REVIEWER reason=missing-tied-model"
-                    continue
+                if [[ -n "$REVIEWER_MODEL" && "$REVIEWER_MODEL" != ?*/?* ]]; then
+                    skip_reason=missing-tied-model
+                elif [[ -n "$REVIEWER_MODEL" ]]; then
+                    REVIEWER_VENDOR=$(normalize_vendor "${REVIEWER_MODEL%%/*}")
                 fi
-                REVIEWER_VENDOR=$(normalize_vendor "${REVIEWER_MODEL%%/*}") ;;
-            *) log "[run-adversarial-review] skipped agent=$REVIEWER model=$REVIEWER_MODEL reason=unavailable"; continue ;;
+                ;;
+            *) skip_reason=reviewer-not-supported ;;
         esac
-        [[ "$REVIEWER_VENDOR" != "$AUTHOR_VENDOR" ]] || continue
-        if run_with_retries "$@"; then
+        [[ -n "$skip_reason" || "$REVIEWER_VENDOR" != "$AUTHOR_VENDOR" ]] || skip_reason=same-vendor
+        if [[ -n "$skip_reason" ]]; then
+            ROUTE_FAILURES+=("$REVIEWER (${REVIEWER_MODEL:-default}): $skip_reason")
+            log "[run-adversarial-review] skipped agent=$REVIEWER${REVIEWER_MODEL:+ model=$REVIEWER_MODEL} reason=$skip_reason"
+            continue
+        fi
+        if run_with_retries "$@" "$max_attempts"; then
             provider=$REVIEWER_PROVIDER
             case "$REVIEWER" in
                 codex) provider=openai ;;
                 claude-code) provider=anthropic ;;
-                gemini) provider=google ;;
-                grok|opencode) provider=$REVIEWER_ANSWER_PROVIDER ;;
+                agy|grok|opencode) provider=$REVIEWER_ANSWER_PROVIDER ;;
                 hermes)
                     provider=""
                     [[ -z "$REVIEWER_SESSION" ]] || provider=$(timeout 60 sno rotate-agent-answer-provider \
                         --agent hermes --session "$REVIEWER_SESSION") || provider="" ;;
-                openclaw)
-                    provider=$(timeout 60 sno rotate-agent-answer-provider --agent openclaw --session-key "$REVIEWER_SESSION") || provider="" ;;
             esac
-            REVIEWER_VENDOR=$(normalize_vendor "$provider")
+            LAST_FAILURE_KIND='answer-vendor-unknown'
+            if [[ "$REVIEWER" == opencode && "$provider" == opencode && ( "$REVIEWER_MODEL" == *-free || "$REVIEWER_MODEL" == big-pickle ) ]]; then
+                REVIEWER_VENDOR=$(normalize_vendor "$REVIEWER_MODEL" opencode-free) || LAST_FAILURE_KIND='vendor-unknown'
+            else
+                REVIEWER_VENDOR=$(normalize_vendor "$provider")
+            fi
             if [[ -n "$REVIEWER_VENDOR" && "$REVIEWER_VENDOR" != "$AUTHOR_VENDOR" ]]; then
                 return 0
             fi
-            LAST_FAILURE_KIND=answer-vendor-unknown
             [[ -z "$REVIEWER_VENDOR" ]] || LAST_FAILURE_KIND=same-vendor-answer
         fi
+        ROUTE_FAILURES+=("$REVIEWER (${REVIEWER_MODEL:-default}): $LAST_FAILURE_KIND")
         log "[run-adversarial-review] discarded agent=$REVIEWER model=$REVIEWER_MODEL provider=${provider:-unknown} requested_provider=$REVIEWER_PROVIDER session=$REVIEWER_SESSION reason=$LAST_FAILURE_KIND"
         : > "$4"
     done < <(jq -r '.candidates[] | [.agent, (.model // ""), (.provider // ""), (.vendor // "")] | join("\u001f")' <<< "$PICK_JSON")

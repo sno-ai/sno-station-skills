@@ -71,16 +71,8 @@ if [[ "${1:-}" == subscription-quota-check ]]; then
     if [[ -n "${PICK_CAPTURE:-}" ]]; then printf '%s\n' "$*" > "$PICK_CAPTURE"; fi
     if [[ -n "${STUB_REVIEW_PICK:-}" ]]; then
         printf '%s\n' "$STUB_REVIEW_PICK"
-    elif [[ "${REVIEW_REVIEWER:-}" == cursor ]]; then
-        printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"cursor","provider":"openai","vendor":"openai"}]}'
-    elif [[ "${REVIEW_REVIEWER:-}" == gemini ]]; then
-        printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"gemini","vendor":"google"}]}'
-    elif [[ "$*" == *'--from cursor'* ]]; then
-        if [[ "${STUB_CODEX_LOGIN_RC:-0}" == 0 ]]; then
-            printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"claude-code","vendor":"anthropic"},{"agent":"codex","vendor":"openai"}]}'
-        else
-            printf '%s\n' '{"ok":true,"from":{"vendor":"openai"},"candidates":[{"agent":"codex","vendor":"openai"},{"agent":"claude-code","vendor":"anthropic"}]}'
-        fi
+    elif [[ "${REVIEW_REVIEWER:-}" == agy ]]; then
+        printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"agy","vendor":"google"}]}'
     elif command -v codex >/dev/null 2>&1 && [[ "${STUB_CODEX_LOGIN_RC:-0}" == 0 ]]; then
         printf '%s\n' '{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"codex","vendor":"openai"}]}'
     else
@@ -214,6 +206,7 @@ case_event_broken() {
 check "tool failing: the review still succeeds and names the event and exit code" case_event_broken
 
 check "model settings and default effort reach the Codex CLI" bash "$HERE/run-model-settings.sh"
+check "routing, refusal and reviewer failover" bash "$HERE/run-cross-vendor.sh"
 
 # ---- reviewer choice: no same-vendor fallback
 cat > "$ROOT/bin/claude" <<'STUB'
@@ -267,87 +260,13 @@ case_no_cli_at_all() { # neither CLI installed: one clear error, exit 2
 }
 check "with neither CLI installed the wrapper exits 2 with one clear message" case_no_cli_at_all
 
-# ---- Cursor: as the caller, auto-detected, and as a named reviewer ----------
-cat > "$ROOT/bin/cursor-agent" <<'STUB'
-#!/usr/bin/env bash
-printf '%s\n' "$@" > "$CURSOR_CAPTURE.args"
-printf '%s|%s|%s|%s|%s\n' "$HOME" "$PWD" "$(readlink "$HOME/.local/share")" "$(cat "$HOME/.config/cursor/auth.json" 2>/dev/null)" "$(readlink "$HOME/Library/Keychains")" > "$CURSOR_CAPTURE.env"
-sleep 300 >/dev/null 2>&1 &
-printf '%s\n' "$!" > "$CURSOR_CAPTURE.child"
-cat > "$CURSOR_CAPTURE.stdin"
-if [[ "${STUB_CURSOR:-ok}" == error ]]; then printf '{"type":"result","is_error":true,"result":"boom"}\n'; exit 0; fi
-printf '{"type":"result","subtype":"success","is_error":false,"result":"Verdict: approve\\n\\nFindings: none\\n\\nstub-cursor-report\\n"}\n'
-STUB
-chmod +x "$ROOT/bin/cursor-agent"
-export CURSOR_CAPTURE="$ROOT/cursor"
-cursor_run() { # $1 = report path; extra env from the caller
-    ledger="$ROOT/ledger-cursor-$RANDOM.jsonl"; : > "$ledger"; : > "$OBSERVE_LOG"
-    STATS_FILE="$ledger" REVIEW_OUTPUT_FILE="$1" REVIEW_AUTHOR_MODEL="${REVIEW_AUTHOR_MODEL:-anthropic/claude-author}" CODEX_EFFORT=stub-effort MAX_RETRIES=0 POLL_SECS=1 PROGRESS_SECS=1000 \
-        bash "$REVIEW" "$TARGET" >/dev/null 2>&1
-}
-case_cursor_caller_gets_codex() {
-    local rep="$ROOT/cursor-caller.md"
-    REVIEW_CALLER=cursor STUB_MODE=ok cursor_run "$rep" || return 1
-    ! grep -q 'same-vendor' "$rep" && grep -q 'stub finding' "$rep" || return 1
-    grep -Eq '^append review.run --agent=cursor --project=/[^ ]+ --author_harness=cursor --reviewer_harness=codex ' "$OBSERVE_LOG"
-}
-check "a Cursor caller is reviewed by a logged-in Codex" case_cursor_caller_gets_codex
-case_cursor_caller_gets_claude() {
-    local rep="$ROOT/cursor-caller-claude.md"
-    REVIEW_CALLER=cursor REVIEW_AUTHOR_MODEL=openai/gpt-author STUB_CODEX_LOGIN_RC=1 cursor_run "$rep" || return 1
-    ! grep -q 'same-vendor' "$rep" && grep -q 'stub-claude-report' "$rep" || return 1
-    grep -Eq -- '--author_harness=cursor --reviewer_harness=claude-code ' "$OBSERVE_LOG"
-}
-check "a Cursor caller with Codex logged out is reviewed by Claude, not by Cursor" case_cursor_caller_gets_claude
-case_cursor_detected_before_claude() {
-    env -u REVIEW_CALLER CURSOR_AGENT=1 CLAUDECODE=1 STUB_MODE=ok \
-        bash -c "$(declare -f cursor_run); ROOT='$ROOT' REVIEW='$REVIEW' TARGET='$TARGET' OBSERVE_LOG='$OBSERVE_LOG' cursor_run '$ROOT/cursor-detect.md'" || return 1
-    grep -Eq '^append review.run --agent=cursor ' "$OBSERVE_LOG"
-}
-check "a Cursor started from a Claude Code shell is detected as Cursor" case_cursor_detected_before_claude
-case_cursor_named_reviewer() {
-    local rep="$ROOT/cursor-reviewer.md"
-    REVIEW_CALLER=claude-code REVIEW_REVIEWER=cursor cursor_run "$rep" || return 1
-    grep -q 'stub-cursor-report' "$rep" && ! grep -q 'same-vendor' "$rep" || return 1
-    [[ "$(paste -sd' ' "$CURSOR_CAPTURE.args")" == '-p --trust --mode ask --output-format json' ]] || return 1
-    grep -q 'export const a = 1;' "$CURSOR_CAPTURE.stdin" || return 1
-    grep -Eq -- '--author_harness=claude-code --reviewer_harness=cursor ' "$OBSERVE_LOG"
-}
-check "a named Cursor reviewer gets the review text on stdin and its JSON result is the report" case_cursor_named_reviewer
-case_cursor_reviewer_isolated() {
-    local home="$ROOT/cursor-user-home" run_home run_cwd share login keychains
-    mkdir -p "$home/.config/cursor" "$home/.local/share"; printf 'LOGIN-COPY\n' > "$home/.config/cursor/auth.json"
-    HOME="$home" REVIEW_CALLER=claude-code REVIEW_REVIEWER=cursor cursor_run "$ROOT/cursor-isolated.md" || return 1
-    IFS='|' read -r run_home run_cwd share login keychains < "$CURSOR_CAPTURE.env"
-    [[ "$run_home" != "$home" && "$share" == "$home/.local/share" ]] || return 1
-    # The login is a copy of auth.json on Linux; on macOS it lives in the login keychains, linked instead.
-    if [[ "$(uname -s)" == Darwin ]]; then
-        [[ -z "$login" && "$keychains" == "$home/Library/Keychains" ]] || return 1
-    else
-        [[ "$login" == LOGIN-COPY && -z "$keychains" ]] || return 1
-    fi
-    [[ "$run_cwd" != "$PWD" && ! -e "$run_home" && ! -e "$run_cwd" ]]   # an empty folder, removed with the home afterwards
-}
-check "a Cursor reviewer runs in a throwaway home with only the login and install, from an empty folder" case_cursor_reviewer_isolated
-case_cursor_reviewer_group_killed() {
-    REVIEW_CALLER=claude-code REVIEW_REVIEWER=cursor cursor_run "$ROOT/cursor-group.md" || return 1
-    ! kill -0 "$(cat "$CURSOR_CAPTURE.child")" 2>/dev/null
-}
-check "a process the Cursor reviewer leaves running is killed with its group" case_cursor_reviewer_group_killed
-case_cursor_reviewer_error() {
-    local rc=0
-    REVIEW_CALLER=claude-code REVIEW_REVIEWER=cursor STUB_CURSOR=error cursor_run "$ROOT/cursor-error.md" || rc=$?
-    [[ "$rc" -eq 2 ]] && has '"outcome":"failed"' && [[ ! -s "$OBSERVE_LOG" ]]
-}
-check "a Cursor answer marked is_error is a failed review, not a report" case_cursor_reviewer_error
-
-# ---- Gemini: detected from its process, and as a named reviewer (agy first, else Gemini CLI) ----
+# ---- Antigravity: caller detection and explicit Antigravity selection -----------
 cat > "$ROOT/bin/agy" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$GEMINI_CAPTURE.args"
 printf '%s|%s\n' "$PWD" "${SNO_MEMORY_CHILD:-}" > "$GEMINI_CAPTURE.env"
 cat > "$GEMINI_CAPTURE.stdin"
-printf '{"event":"init","conversation_id":"c-1"}\n'
+printf '%s\n' '{"event":"init","conversation_id":"24862806-da54-4362-ae0b-20986835d797","init":{}}'
 if [[ "${STUB_GEMINI:-ok}" == error ]]; then
     printf '{"event":"result","result":{"status":"ERROR","response":"","error":"boom"}}\n'; exit 0
 fi
@@ -355,67 +274,85 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"Verdict: appr
 STUB
 chmod +x "$ROOT/bin/agy"
 export GEMINI_CAPTURE="$ROOT/gemini"
-gemini_run() { # $1 = report path; no author model: Gemini's vendor is fixed
+agy_run() { # $1 = report path; no author model: the picker supplies the author vendor
     ledger="$ROOT/ledger-gemini-$RANDOM.jsonl"; : > "$ledger"; : > "$OBSERVE_LOG"; rm -f -- "$GEMINI_CAPTURE".*
     env -u SNO_REACH_ADDR -u REVIEW_AUTHOR_MODEL STATS_FILE="$ledger" REVIEW_OUTPUT_FILE="$1" CODEX_EFFORT=stub-effort \
-        MAX_RETRIES=0 POLL_SECS=1 PROGRESS_SECS=1000 bash "$REVIEW" "$TARGET" >/dev/null 2>&1
+        MAX_RETRIES=0 POLL_SECS=1 PROGRESS_SECS=1000 bash "$REVIEW" "$TARGET" >/dev/null 2>"${REVIEW_ERR:-/dev/null}"
 }
-case_gemini_detected_from_agy() {
+agy_transcript() {
+    local logs="$1/.gemini/antigravity-cli/brain/24862806-da54-4362-ae0b-20986835d797/.system_generated/logs"
+    shift
+    mkdir -p "$logs" && printf '%s\n' "$@" > "$logs/transcript.jsonl"
+}
+case_agy_detected_from_agy() {
     # The nearest agent process above the review is agy, though the shell also carries Claude's marker.
     mkdir -p "$ROOT/agy-proc"
     printf '#!/bin/bash\n"$@"\n' > "$ROOT/agy-proc/agy"; chmod +x "$ROOT/agy-proc/agy"
     env -u REVIEW_CALLER CLAUDECODE=1 STUB_MODE=ok "$ROOT/agy-proc/agy" \
-        bash -c "$(declare -f gemini_run); ROOT='$ROOT' REVIEW='$REVIEW' TARGET='$TARGET' OBSERVE_LOG='$OBSERVE_LOG' GEMINI_CAPTURE='$GEMINI_CAPTURE' gemini_run '$ROOT/gemini-detect.md'" || return 1
+        bash -c "$(declare -f agy_run); ROOT='$ROOT' REVIEW='$REVIEW' TARGET='$TARGET' OBSERVE_LOG='$OBSERVE_LOG' GEMINI_CAPTURE='$GEMINI_CAPTURE' agy_run '$ROOT/gemini-detect.md'" || return 1
     grep -q 'stub finding' "$ROOT/gemini-detect.md" || return 1
-    grep -Eq '^append review.run --agent=gemini --project=/[^ ]+ --author_harness=gemini --reviewer_harness=codex ' "$OBSERVE_LOG"
+    grep -Eq '^append review.run --agent=agy --project=/[^ ]+ --author_harness=agy --reviewer_harness=codex ' "$OBSERVE_LOG"
 }
-check "a Gemini caller is found from its agy process ahead of Claude's marker and is reviewed by Codex" case_gemini_detected_from_agy
-case_gemini_named_reviewer_agy() {
-    local rep="$ROOT/gemini-reviewer.md" run_cwd child
-    REVIEW_CALLER=claude-code REVIEW_REVIEWER=gemini gemini_run "$rep" || return 1
+check "an agy caller is found from its agy process ahead of Claude's marker and is reviewed by Codex" case_agy_detected_from_agy
+case_agy_named_reviewer_agy() {
+    local rep="$ROOT/gemini-reviewer.md" home="$ROOT/agy-named-home" run_cwd child
+    agy_transcript "$home" '{"type":"PLANNER_RESPONSE","model":"gemini-fixture"}' || return 1
+    HOME="$home" REVIEW_CALLER=claude-code REVIEW_REVIEWER=agy agy_run "$rep" || return 1
     grep -q 'stub-gemini-report' "$rep" || return 1
     [[ "$(paste -sd' ' "$GEMINI_CAPTURE.args")" == "--mode plan --input-format stream-json --output-format stream-json --settings {\"trustedWorkspaces\":[\"$(cut -d'|' -f1 "$GEMINI_CAPTURE.env")\"]} -p=" ]] || return 1
     IFS='|' read -r run_cwd child < "$GEMINI_CAPTURE.env"
     [[ "$child" == 1 && "$run_cwd" != "$PWD" && ! -e "$run_cwd" ]] || return 1
     jq -e '.event == "user" and (.message.content | startswith("[sno-oneshot]") and contains("export const a = 1;"))' "$GEMINI_CAPTURE.stdin" >/dev/null || return 1
-    grep -Eq -- '--author_harness=claude-code --reviewer_harness=gemini ' "$OBSERVE_LOG"
+    grep -Eq -- '--author_harness=claude-code --reviewer_harness=agy ' "$OBSERVE_LOG"
 }
-check "a named Gemini reviewer runs agy read-only in an empty folder with the review as a stream-json message" case_gemini_named_reviewer_agy
-case_gemini_reviewer_error() {
+check "a named agy reviewer runs agy read-only in an empty folder with the review as a stream-json message" case_agy_named_reviewer_agy
+
+agy_pick='{"ok":true,"from":{"vendor":"anthropic"},"candidates":[{"agent":"agy","model":"gemini-picked","provider":"google","vendor":"google"},{"agent":"codex","vendor":"openai"}]}'
+case_agy_answer() {
+    local home="$ROOT/agy-$1-home" report="$ROOT/agy-$1.md" err="$ROOT/agy-$1.err"
+    local expected="$2"
+    shift 2
+    agy_transcript "$home" "$@" || return 1
+    HOME="$home" REVIEW_REVIEWER='' STUB_REVIEW_PICK="$agy_pick" REVIEW_ERR="$err" agy_run "$report" || return 1
+    case "$expected" in
+        google)
+            grep -Fxq -- '--model' "$GEMINI_CAPTURE.args" &&
+                grep -Fxq -- 'gemini-picked' "$GEMINI_CAPTURE.args" &&
+                grep -Fxq 'stub-gemini-report' "$report" &&
+                has '"reviewer":"agy","reviewer_vendor":"google"'
+            ;;
+        same-vendor-answer|multiple-answer-vendors)
+            grep -q 'stub finding' "$report" &&
+                has '"reviewer":"codex","reviewer_vendor":"openai"' &&
+                grep -q "reason=$expected" "$err"
+            ;;
+    esac
+}
+check "a Gemini answer reviews Claude in pick order and agy receives the tied model" case_agy_answer google google \
+    '{"type":"PLANNER_RESPONSE","model":"gemini-fixture"}' \
+    '{"type":"PLANNER_RESPONSE","model":"gemini-other"}'
+check "a Claude answer through agy falls through to Codex" case_agy_answer claude same-vendor-answer \
+    '{"type":"PLANNER_RESPONSE","model":"claude-fixture"}'
+check "answers from multiple vendors through agy fall through to Codex" case_agy_answer mixed multiple-answer-vendors \
+    '{"type":"PLANNER_RESPONSE","model":"gemini-fixture"}' \
+    '{"type":"PLANNER_RESPONSE","model":"gpt-fixture"}'
+
+case_agy_missing_transcript() {
+    local home="$ROOT/agy-missing-home" report="$ROOT/agy-missing.md" err="$ROOT/agy-missing.err" rc=0
+    mkdir -p "$home" || return 1
+    HOME="$home" REVIEW_REVIEWER=agy REVIEW_ERR="$err" agy_run "$report" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$report" && ! -s "$OBSERVE_LOG" ]] &&
+        has '"failure":"exit:1"' &&
+        grep -Fq 'agent=agy operation=read-agy-transcript reason=missing-transcript' "$err"
+}
+check "a missing agy transcript fails the attempt without a review" case_agy_missing_transcript
+
+case_agy_reviewer_error() {
     local rc=0
-    REVIEW_CALLER=claude-code REVIEW_REVIEWER=gemini STUB_GEMINI=error gemini_run "$ROOT/gemini-error.md" || rc=$?
+    REVIEW_CALLER=claude-code REVIEW_REVIEWER=agy STUB_GEMINI=error agy_run "$ROOT/gemini-error.md" || rc=$?
     [[ "$rc" -eq 2 ]] && has '"outcome":"failed"' && [[ ! -s "$OBSERVE_LOG" ]]
 }
-check "an agy result whose status is not SUCCESS is a failed review, not a report" case_gemini_reviewer_error
-case_gemini_cli_reviewer() {
-    # No agy on PATH: Gemini CLI answers, from a throwaway home holding the login and the settings without hooks.
-    local home="$ROOT/gemini-user-home" bin="$ROOT/bin-gemini-cli" run_home
-    mkdir -p "$home/.gemini" "$bin"
-    printf 'CREDS\n' > "$home/.gemini/gemini-credentials.json"; printf '{}\n' > "$home/.gemini/google_accounts.json"
-    printf 'install-1\n' > "$home/.gemini/installation_id"
-    printf '{"hooks":{"SessionStart":[]},"ui":{"theme":"x"}}\n' > "$home/.gemini/settings.json"
-    # An API-key login lives in ~/.gemini/.env; without it Gemini CLI exits 41 (measured on a real API-key login).
-    printf 'GEMINI_API_KEY=key-1\n' > "$home/.gemini/.env"
-    cat > "$bin/gemini" <<'STUB'
-#!/usr/bin/env bash
-printf '%s\n' "$@" > "$GEMINI_CAPTURE.args"
-printf '%s|%s|%s|%s|%s\n' "$GEMINI_CLI_HOME" "$(cat "$GEMINI_CLI_HOME/.gemini/gemini-credentials.json")" \
-    "$(jq -c . "$GEMINI_CLI_HOME/.gemini/settings.json")" "${SNO_MEMORY_CHILD:-}" "$(cat "$GEMINI_CLI_HOME/.gemini/.env" 2>/dev/null)" > "$GEMINI_CAPTURE.env"
-cat > "$GEMINI_CAPTURE.stdin"
-printf '{\n  "session_id": "s-1",\n  "response": "Verdict: approve\\n\\nFindings: none\\n\\nstub-gemini-cli-report\\n"\n}\n'
-STUB
-    chmod +x "$bin/gemini"
-    for tool in jq python3 git timeout pgrep date mktemp; do ln -sf "$(command -v "$tool")" "$bin/$tool"; done
-    HOME="$home" PATH="$ROOT/obsbin:$bin:/bin" REVIEW_CALLER=claude-code REVIEW_REVIEWER=gemini \
-        gemini_run "$ROOT/gemini-cli.md" || return 1
-    grep -q 'stub-gemini-cli-report' "$ROOT/gemini-cli.md" || return 1
-    [[ "$(paste -sd' ' "$GEMINI_CAPTURE.args")" == '-p   -o json --skip-trust --approval-mode plan' ]] || return 1
-    IFS='|' read -r run_home _ _ _ < "$GEMINI_CAPTURE.env"
-    [[ "$(cut -d'|' -f2- "$GEMINI_CAPTURE.env")" == 'CREDS|{"ui":{"theme":"x"}}|1|GEMINI_API_KEY=key-1' && "$run_home" != "$home" && ! -e "$run_home" ]] || return 1
-    grep -q 'export const a = 1;' "$GEMINI_CAPTURE.stdin"
-}
-check "without agy, Gemini CLI reviews from a throwaway home with the login (incl. an API key in .env) and no hooks" case_gemini_cli_reviewer
-
+check "an agy result whose status is not SUCCESS is a failed review, not a report" case_agy_reviewer_error
 # ---- Grok and OpenCode commands are replaced only at the CLI boundary -------
 case_grok_reviewer() {
     local home="$ROOT/grok-home-$1" report="$ROOT/grok-review-$1.md" model='"grok-fixture"'
@@ -456,6 +393,7 @@ check 'Grok reviews when its config file is absent' case_grok_reviewer without-c
 case_opencode_reviewer() {
     local home="$ROOT/opencode-home-$1" data="$ROOT/opencode-data-$1" rc=0
     local report="$ROOT/opencode-$1.md" args="$ROOT/opencode-$1.args" err="$ROOT/opencode-$1.err"
+    local candidate_provider="${5:-acme}" answer_model="${6:-judge-1}"
     mkdir -p "$home/config/opencode" "$data/opencode"
     case "$1" in
         without-config) ;;
@@ -499,26 +437,25 @@ if [[ "$1" == run ]]; then
     grep -q '^\[sno-oneshot\]' || exit 14
     printf '%s\n' '{"type":"text","sessionID":"ses_review","part":{"text":"Verdict: approve\n\nFindings: none\n\nreview-from-opencode"}}'
 elif [[ "$*" == 'api --standalone GET /api/session/ses_review/message' ]]; then
-    printf '{"data":[{"type":"assistant","model":{"id":"judge-1","providerID":"%s"}}]}\n' "$ANSWER_PROVIDER"
+    printf '{"data":[{"type":"assistant","model":{"id":"%s","providerID":"%s"}}]}\n' "$ANSWER_MODEL" "$ANSWER_PROVIDER"
 else
     exit 15
 fi
 STUB
     chmod +x "$ROOT/bin/opencode"
     HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$data" TEST_DATA="$data" OPENCODE_CONFIG_DIR="$home/.config/opencode" \
-        OPENCODE_SESSION_ID=ses_caller OPENCODE_ARGS="$args" ANSWER_PROVIDER="${4:-acme}" \
+        OPENCODE_SESSION_ID=ses_caller OPENCODE_ARGS="$args" ANSWER_PROVIDER="${4:-acme}" ANSWER_MODEL="$answer_model" \
         REVIEW_REVIEWER=opencode REVIEW_OUTPUT_FILE="$report" REVIEW_ERR="$err" CONFIG_CASE="$1" \
-        STUB_REVIEW_PICK='{"ok":true,"candidates":[{"agent":"opencode","provider":"acme","model":'"$2"',"vendor":"local:acme"}]}' \
+        STUB_REVIEW_PICK="$(jq -nc --arg provider "$candidate_provider" --argjson model "$2" \
+            '{ok:true,candidates:[{agent:"opencode",provider:$provider,model:$model}]}')" \
         run_review "$TARGET" || rc=$?
-    if [[ -z "$3" ]]; then
-        [[ "$rc" == 2 && ! -e "$args" && ! -s "$report" ]] && grep -Fq 'skipped agent=opencode reason=missing-tied-model' "$err"
-        return
-    fi
-    if [[ ! -f "$args" ]] || ! grep -Fxq -- "run --standalone --archived --format json -m $3 --agent sno-review" "$args"; then
+    if [[ ! -f "$args" ]] || ! grep -Fxq -- "run --standalone --archived --format json${3:+ -m $3} --agent sno-review" "$args"; then
         cat "$err" >&2
         return 1
     fi
-    if [[ "$1" == same-vendor ]]; then
+    if [[ "$1" == free-unknown ]]; then
+        [[ "$rc" == 2 && ! -s "$report" ]] && has 'opencode (big-pickle): vendor-unknown'
+    elif [[ "$1" == same-vendor ]]; then
         [[ "$rc" == 2 && ! -s "$report" ]] && has 'same-vendor-answer'
     else
         if [[ "$1" == malformed ]]; then
@@ -526,13 +463,17 @@ STUB
         elif [[ "$1" == without-config ]]; then
             ! grep -Fq 'continuing without copied settings' "$err" || return 1
         fi
-        [[ "$rc" == 0 ]] && grep -Fq 'review-from-opencode' "$report" && has '"outcome":"success"'
+        [[ "$rc" == 0 ]] && grep -Fq 'review-from-opencode' "$report" && has '"outcome":"success"' || return 1
+        [[ "$1" != free-* ]] || has '"reviewer_vendor":"deepseek"'
     fi
 }
 check 'OpenCode reviews with a private standalone run and reads the answering provider' case_opencode_reviewer plain '"judge-1"' acme/judge-1
 check 'OpenCode prefixes the provider when the model contains a slash' case_opencode_reviewer slash '"vendor/judge-1"' acme/vendor/judge-1
-check 'OpenCode skips a null model without starting a review' case_opencode_reviewer missing null ''
+check 'OpenCode leaves the model flag out when the pick has no model' case_opencode_reviewer missing null ''
 check 'OpenCode answer from the author vendor is rejected' case_opencode_reviewer same-vendor '"judge-1"' acme/judge-1 anthropic
+check 'OpenCode free DeepSeek answer records the model maker' case_opencode_reviewer free-known '"deepseek-v4.1-flash-free"' opencode/deepseek-v4.1-flash-free opencode opencode deepseek-v4.1-flash-free
+check 'OpenCode passes an already qualified model once' case_opencode_reviewer free-qualified '"opencode/deepseek-v4.1-flash-free"' opencode/deepseek-v4.1-flash-free opencode opencode deepseek-v4.1-flash-free
+check 'OpenCode free answer with unknown maker is rejected' case_opencode_reviewer free-unknown '"big-pickle"' opencode/big-pickle opencode opencode big-pickle
 check 'OpenCode reads comments and trailing commas in opencode.json' case_opencode_reviewer comments '"judge-1"' acme/judge-1
 check 'OpenCode reads comments and trailing commas in opencode.jsonc' case_opencode_reviewer jsonc '"judge-1"' acme/judge-1
 check 'OpenCode warns and reviews with malformed settings' case_opencode_reviewer malformed '"judge-1"' acme/judge-1
@@ -559,7 +500,7 @@ case_new_callers() {
     if [[ "$caller" == grok ]]; then
         [[ "$(cat "$capture")" == 'subscription-quota-check --pick review --from grok --json' ]] || return 1
     else
-        [[ "$(cat "$capture")" == 'subscription-quota-check --pick review --from opencode --model anthropic/claude-sonnet --json' ]] || return 1
+        [[ "$(cat "$capture")" == 'subscription-quota-check --pick review --from opencode --author-model anthropic/claude-sonnet --json' ]] || return 1
     fi
     grep -q 'stub finding' "$report"
 }

@@ -6,7 +6,7 @@
 
 **Deine KI-Agenten sind wie hochbegabte Neue ohne Kollegen: viel drauf, aber niemand, der ihnen zeigt, wie der Laden läuft. Diese Skills geben ihnen die Routine eines Teams, das schon so manches Release rausgebracht hat.** Einer baut, ein anderer prüft. Wird einem das Kontingent knapp, schreibt er eine Übergabe, und der Nächste macht am exakten Commit weiter. „Fertig“ gibt es nur mit Beleg aus einem echten Lauf. Und nachts gehen sie den Tag noch einmal durch und schlagen dir neue Regeln vor. Ob die gelten, entscheidest du.
 
-Läuft mit **Claude Code, Codex, Cursor und Hermes Agent**, und auch mit OpenClaw. Wo der Agent einen Skill ausführen kann, wird er komplett installiert; wo nicht, in einer abgespeckten Form.
+Läuft mit **Claude Code, Codex, Antigravity, Grok Build, OpenCode und Hermes Agent**, und auch mit Cursor und OpenClaw. Wo der Agent einen Skill ausführen kann, wird er komplett installiert; wo nicht, in einer abgespeckten Form.
 
 Jeder Skill ist schlichter Text: lesen, kopieren, umbauen, alles erlaubt. Es sind genau die Skills, die [Sno Station](https://github.com/sno-ai/sno-station) in deine vorhandenen Agenten installiert, und die wir selbst jeden Tag benutzen, um Sno Station zu bauen.
 
@@ -14,7 +14,7 @@ Jeder Skill ist schlichter Text: lesen, kopieren, umbauen, alles erlaubt. Es sin
 [![Neuestes Release](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
 [![Lizenz Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![vor jedem Release selbst getestet](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
-![Agenten: Claude Code, Codex, Cursor, Hermes, OpenClaw](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-f0a04b.svg?labelColor=3b3b3b)
+![Agenten: Claude Code, Codex, Antigravity, Grok, OpenCode, Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
 
 Für alle Skills sag deinem Agenten einfach:
 
@@ -44,7 +44,7 @@ Du arbeitest weiter wie bisher, mit dem Agenten deiner Wahl. Und dann:
    zurückkommt.
 2. **Langer Lauf, und du gehst ins Bett.** Sag „arm rotate-agent“. Fällt das Kontingent des
    arbeitenden Agenten über Nacht auf den Schwellenwert, geht die Aufgabe an einen frischen
-   Agenten vom anderen Anbieter. Das Briefing wird geprüft, bevor auch nur eine Datei angefasst
+   Agenten aus der Routing-Tabelle. Das Briefing wird geprüft, bevor auch nur eine Datei angefasst
    wird.
 3. **Es soll zu einer bestimmten Uhrzeit passieren.** Dann sag die Uhrzeit einfach dazu: „prüf
    morgen um 9 den Build“ oder „schreib jeden Morgen um 7 den Bericht“. Pünktlich startet ein
@@ -78,14 +78,14 @@ Done verteilt. Eine Seite Zusammenfassung, wenn du zurückkommst. Und jede Nacht
 der die Fehler dieser Woche als Regeln für die nächste herauskommen.
 
 **Zwei Agenten, zwei Rollen.** Der eine erledigt deine Aufgabe, der andere hält das Ergebnis gegen
-deine Anforderungen. Wer welche Rolle spielt, ist offen: Claude Code, Codex, Cursor und Hermes
-Agent können beides. Sind beide installiert, läuft das Review beim jeweils anderen, in einer
-frischen Sitzung, die vom Gespräch des Autors nichts weiß. Befunde und Korrekturen machen die
-zwei unter sich aus.
+deine Anforderungen. Claude Code, Codex, Antigravity, Grok Build, Hermes Agent und OpenCode können
+beide Rollen übernehmen. Eine Datei, die Routing-Tabelle, legt fest, wer wessen Arbeit prüft.
+Das Review läuft immer mit einem Modell eines anderen Anbieters, in einer frischen Sitzung,
+die vom Gespräch des Autors nichts weiß. Befunde und Korrekturen machen die zwei unter sich aus.
 
 **Arbeit, die fertig wird, während du schläfst.** Vor dem Schlafengehen scharf schalten, das war's.
 Geht das Abo des arbeitenden Agenten zur Neige, schreibt er ein Übergabe-Briefing, solange er
-noch kann, weckt einen Agenten vom anderen Anbieter und drückt ihm die Aufgabe samt exaktem
+noch kann, weckt den ausgewählten Agenten und drückt ihm die Aufgabe samt exaktem
 Commit zum Weitermachen in die Hand. Deinem Build ist es egal, welcher Anbieter ihn zu Ende
 gebracht hat.
 
@@ -108,7 +108,7 @@ trägt einen Stempel, der genau das bestätigt. Ein Skill, der durchfällt, wird
 | Was diese Woche gesagt wurde | Was hilft | Wo |
 |---|---|---|
 | „Mein 5-Stunden-Limit war nach 30 Minuten weg.“ | Schick nicht mehr das größte Modell für alles los. Opus plant und prüft; Codex schreibt den Code, aufgerufen als Agent aus derselben Sitzung. Ist ein Abo leer, übernimmt das andere die Aufgabe aus demselben Gedächtnis. | `codex-coder`, `sno reach call` |
-| „10 Stunden Nachtarbeit verloren, wegen ‚this model is at capacity‘.“ | Bei 2 % seines Kontingents schreibt der arbeitende Agent ein Übergabe-Briefing und weckt den Agenten des anderen Anbieters, der am exakten Commit weitermacht. Du hast derweil geschlafen. | `rotate-agent` |
+| „10 Stunden Nachtarbeit verloren, wegen ‚this model is at capacity‘.“ | Bei 2 % seines Kontingents schreibt der arbeitende Agent ein Übergabe-Briefing und weckt den ausgewählten Agenten, der am exakten Commit weitermacht. Du hast derweil geschlafen. | `rotate-agent` |
 | „1.100 Dateien, 30.000 Zeilen. Für deren PRs hab ich gar nicht das Token-Budget.“ | Wer pusht, prüft zuerst: Der Autor lässt ein Review vom anderen Anbieter laufen, in einer frischen Sitzung, die das Gespräch nie gesehen hat, und behebt, was zurückkommt, bevor irgendwer sonst draufschaut. | `peer-review` |
 | „Ein Reviewer-Subagent hat zwei Wochen lang jeden Commit geprüft. 86 Läufe, genau einen hat er aufgehalten.“ | Ein Harness, der sich selbst prüft, findet nichts Echtes. Der Reviewer ist immer ein anderes Modell in einem anderen Harness, ohne den Chat des Autors. | `peer-review` |
 | „Codex wird mit einem Review nie fertig.“ | Harte Obergrenzen, direkt im Skill: 3 Runden für Code, 5 für einen Plan, 1 für Tests, dann ist Schluss und er wartet auf einen Menschen. Ein Lauf, der 15 Minuten lang nichts geschrieben hat, wird als hängend beendet. | `peer-review`, `codex-coder`, `heartbeat` |
@@ -158,6 +158,48 @@ ihn zurück. Die Aufzeichnung steht unter
 `catch-report` macht daraus Zahlen: wie viele Probleme der zweite Agent gefunden hat, und daneben,
 wie viele die Agenten in ihrer eigenen Arbeit gefunden haben. Getrennt gehalten, nie
 zusammengezählt.
+
+## Du entscheidest, wer wessen Arbeit prüft.
+
+Eine Datei, `~/.config/sno/agent-harness-routing.toml`, legt für jeden Agenten fest, wen er für
+ein Review, für die Arbeit zu zweit, für einen zweiten Blick oder für eine Übernahme anfragt,
+und in welcher Reihenfolge. Sechs Agenten machen mit: Claude Code, Codex, Antigravity (`agy`),
+Grok Build (`grok`), Hermes Agent und OpenCode.
+
+```toml
+[agents.claude-code]
+model = "claude-opus-5-5"
+[agents.agy]
+model = "gemini-4-neon-high"                          # Antigravity kann auch Claude ausführen. Leg das Modell fest, das du willst.
+[agents.grok]
+model = "grok-4.7"
+[agents.opencode]
+model = "openai/gpt-6.1-sol"
+
+[routes]
+default     = [ { codex = 1, claude-code = 1 }, { agy = 2, grok = 1 } ]
+claude-code = [ { agy = 1 }, "default" ]               # Claude fragt zuerst Antigravity
+codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
+```
+
+- **Reihenfolge, Anteile und feste Zuordnung.** Eine Zeile wird Gruppe für Gruppe abgearbeitet.
+  Innerhalb einer Gruppe teilen sich die Agenten die Arbeit nach Gewichtung. Endet die Zeile mit
+  `"default"`, geht es mit der Standardzeile weiter. Sonst bleibt die Zuordnung fest.
+- **Kontingent zuerst.** Bevor ein Agent Arbeit bekommt, wird sein Kontingent abgefragt. Zählt
+  der Anbieter pro Modell, wird das Kontingent des jeweiligen Modells geprüft. Kein Kontingent,
+  keine Anmeldung, ein Zeitlimit oder eine leere Antwort: Dann ist der Nächste dran.
+- **Immer ein anderer Anbieter.** Für ein Review, einen zweiten Blick und die Arbeit zu zweit
+  zählt der Anbieter des Modells, das tatsächlich antwortet, nicht der Name des Agenten. Es muss
+  ein anderer Anbieter sein als der des Autors. Ist keiner verfügbar, bekommst du eine einzige
+  Absage, die für jeden Agenten den Grund nennt. Ein stilles Review beim selben Anbieter gibt es
+  nicht. Bei einer Übernahme darf der Anbieter gleich bleiben, damit ein leeres Kontingent die
+  Arbeit nicht stoppt.
+- **Modelle, nicht nur Agenten.** Jeder Agent wird an das Modell gebunden, das du angibst.
+  Antigravity und Hermes Agent können Modelle mehrerer Anbieter ausführen und machen erst mit,
+  wenn du eines festlegst. OpenCode nutzt sein eigenes konfiguriertes Modell, wenn du keines
+  angibst.
+- **Keine Datei, keine Überraschung.** Ohne die Datei prüfen Codex und Claude Code einander mit
+  gleicher Gewichtung.
 
 ## Gestern Abend hab ich meinen Agenten angeschnauzt. Er hat mitgeschrieben.
 
@@ -232,8 +274,9 @@ for this project. Check that `sno reach pair --help` works and tell me what is m
 before installing anything else.
 ```
 
-Unterstützte Agenten für Sno Station: Claude Code, Codex, Cursor, Hermes Agent und OpenClaw. Jeder Skill
-deklariert, was er vom Agenten braucht. Anhand dieser Deklaration installiert das Setup ihn vollständig,
+Unterstützte Agenten für Sno Station: Claude Code, Codex, Antigravity, Grok Build, OpenCode, Hermes Agent,
+Cursor und OpenClaw. Die ersten sechs nehmen an der Agentenauswahl teil (wer prüft und wer übernimmt).
+Jeder Skill deklariert, was er vom Agenten braucht. Anhand dieser Deklaration installiert das Setup ihn vollständig,
 installiert ihn in abgespeckter Form oder lässt ihn weg, wenn der Agent ihn nicht ausführen kann.
 
 Updates kommen von selbst: `sno` aktualisiert sich, sobald es ein neueres Release findet. Die
@@ -277,7 +320,7 @@ vollständigen Index mit Links findest du in [skills/README.md](../../skills/REA
 
 *Kollegen prüfen sich gegenseitig, und nichts gilt als fertig, bevor es die Abnahme besteht.*
 
-#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — ein Reviewer vom anderen Anbieter, und nachbessern, bis alles sauber ist
+#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — ein Reviewer von einem anderen Anbieter, und nachbessern, bis alles sauber ist
 
 - **Wirklich unabhängig.** Das Review läuft in einer frischen Sitzung ohne das Gespräch des
   Autors, und nur eine Antwort eines anderen Anbieters zählt. Es gibt keinen Fallback auf
@@ -496,7 +539,7 @@ und kann einen anderen Agenten wecken, damit er sie liest. Kein Daemon, kein Ser
 - **Handelt, solange der Absender noch lebt.** Es schaut alle paar Minuten aufs verbleibende
   Kontingent und übergibt an einer Schwelle, nicht erst nach der Ablehnung, wenn es für ein
   Briefing zu spät ist.
-- **In beide Richtungen:** von Codex zu Claude Code oder von Claude Code zu Codex.
+- **Agentenauswahl:** Für Reviews und Übergaben gilt `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` mit `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode`. Bei der Übergabe kann der Anbieter gleich bleiben.
 - **Begrenzt:** Es löst einmal aus, und du kannst festlegen, wie lange die Überwachung läuft.
 - **Ein Netz für verpasste Fenster:** Wurde das Fenster verpasst, startet
   `sno rotate-agent-resume` den Ersatz aus dem Fortschrittsdatensatz auf der Platte.
@@ -508,8 +551,9 @@ ausgeht. Braucht beide CLIs angemeldet und tmux.
 
 - **Schluss mit der schlimmsten Angewohnheit:** herauszufinden, dass das Kontingent alle ist,
   indem man einen echten Aufruf macht und die Fehlermeldung liest.
-- **Liest Claude Code und Codex zusammen** in etwa acht Sekunden und sagt dir, wann das
-  Kontingent zurückgesetzt wird.
+- **Liest das Kontingent aller Agenten in der Routing-Tabelle:** Claude Code, Codex,
+  Antigravity, Grok Build, Hermes Agent und OpenCode. Es sagt dir, wann jedes Kontingent
+  zurückgesetzt wird. Claude antwortet jetzt in weniger als einer Sekunde.
 - **Ehrlich bei alten Zahlen:** Es prüft, ob der Wert aktuell oder nur der zuletzt bekannte ist,
   und sagt dir, welcher.
 - **Fragt nie von sich aus ab** und läuft deshalb auch nie in ein eigenes Rate-Limit.
@@ -557,9 +601,9 @@ Aufgabe zu einer Zeit passieren muss, zu der du nicht da bist.
 - **Ausdiskutiert, bevor es bei dir landet.** Der Reviewer liest das Ergebnis und die geänderten
   Dateien und antwortet mit konkreten Mängeln oder ausdrücklich ohne Mängel; die beiden tauschen
   Fixes und Reviews unter sich aus, und dein Agent fragt den Reviewer, bevor er es für sauber erklärt.
-- **Sagt dir, welche Art von Review du bekommen hast.** Bist du bei zwei Anbietern angemeldet,
-  kommt das Review vom jeweils anderen. Bei nur einem läuft das Paar trotzdem und sagt dir, dass
-  das Review innerhalb dieses Anbieters geblieben ist.
+- **Immer zwei Anbieter.** Die Routing-Tabelle wählt den Agenten, der die Aufgabe ausführt,
+  und einen Reviewer von einem anderen Anbieter. Ist kein anderer Anbieter verfügbar, startet
+  keiner der beiden. Du erfährst für jeden Agenten, warum er ausscheidet.
 - **Erklärt nichts zu früh für sauber.** Ein erstes Review mit Befunden wird als offen gemeldet;
   kein dritter Reviewer, und kein zweites Paar, nur weil das erste Review noch nicht da war.
 

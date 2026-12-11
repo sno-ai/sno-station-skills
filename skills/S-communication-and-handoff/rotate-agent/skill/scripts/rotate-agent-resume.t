@@ -117,6 +117,11 @@ reset_calls
 grep -q 'quota exhausted' "$root/err" || fail 'quota blocker logged'
 ok 'known exhausted quota skips original-vendor inference and uses the other vendor'
 reset_calls
+status="$(QUOTA_VERDICT=wait TARGET=claude-code recover exhausted-selected)"
+[[ "$status" == 1 && ! -s "$root/native" && ! -s "$root/spawned" ]] || fail 'exhaustion invented a receiver'
+grep -q 'selected agent has exhausted quota; try the next candidate from the handoff pick' "$root/err" || fail 'route failure reason'
+ok 'a selected exhausted agent leaves the caller to walk the handoff candidates'
+reset_calls
 mv "$root/bin/codex" "$root/bin/codex-disabled"
 status="$(QUOTA_VERDICT='wait' recover sole)"
 mv "$root/bin/codex-disabled" "$root/bin/codex"
@@ -159,12 +164,12 @@ reset_calls
 [[ "$(NATIVE_EMPTY=1 recover empty-native)" == 0 ]] && grep -q '^rebuilt next_action=unfinished ' "$root/out" || fail 'empty native process output is not proof a conversation continued'
 ok 'an empty native response falls through to the brief instead of claiming resume'
 reset_calls
-[[ "$(QUOTA_VERDICT=wait TARGET=gemini recover gemini-none)" == 1 && ! -s "$root/spawned" ]] || fail 'Gemini receiver without agy or gemini started'
-grep -q 'operation=rebuild target=gemini error=CLI unavailable (neither agy nor gemini)' "$root/err" || fail 'missing Gemini command lines not named'
-ok 'a Gemini receiver needs agy or gemini on PATH'
+[[ "$(QUOTA_VERDICT=wait TARGET=agy recover gemini-none)" == 1 && ! -s "$root/spawned" ]] || fail 'Antigravity receiver started without agy'
+grep -q 'operation=rebuild target=agy error=CLI unavailable' "$root/err" || fail 'missing agy command not named'
+ok 'a Gemini receiver needs agy on PATH'
 reset_calls
 printf '#!/usr/bin/env bash\nexit 0\n' >"$root/bin/agy"; chmod +x "$root/bin/agy"
-[[ "$(QUOTA_VERDICT=wait TARGET=gemini recover gemini)" == 0 ]] && grep -q '^gemini resume.gemini-gemini@' "$root/spawned" || fail 'Gemini receiver spawn'
+[[ "$(QUOTA_VERDICT=wait TARGET=agy recover gemini)" == 0 ]] && grep -q '^gemini resume.gemini-agy@' "$root/spawned" || fail 'Gemini receiver spawn'
 rm -- "$root/bin/agy"
 ok 'with agy installed a Gemini receiver is spawned as sno reach spawn gemini'
 for receiver in grok opencode; do

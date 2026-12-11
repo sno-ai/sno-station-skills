@@ -6,7 +6,7 @@
 
 **Vos agents IA, ce sont des recrues brillantes lâchées sans collègues. Ces skills leur donnent les réflexes d'une équipe qui a déjà livré.** L'un code, l'autre relit. Avant que son quota ne soit à sec, l'un laisse ses consignes et un autre reprend au commit près. « Terminé » ? Seulement avec une vraie exécution à l'appui. Et chaque nuit, ils refont le film de la journée et vous proposent de nouvelles règles. C'est vous qui validez.
 
-Fonctionne avec **Claude Code, Codex, Cursor et Hermes Agent**, et aussi avec OpenClaw. Chaque skill s'installe en entier là où l'agent sait l'exécuter, et dans une version allégée là où il ne le peut pas.
+Fonctionne avec **Claude Code, Codex, Antigravity, Grok Build, OpenCode et Hermes Agent**, et aussi avec Cursor et OpenClaw. Chaque skill s'installe en entier là où l'agent sait l'exécuter, et dans une version allégée là où il ne le peut pas.
 
 Chaque skill est du texte brut : vous pouvez le lire, le copier, le modifier. Ce sont les skills que [Sno Station](https://github.com/sno-ai/sno-station) installe dans les agents que vous utilisez déjà, et ceux dont nous nous servons tous les jours pour construire Sno Station.
 
@@ -14,7 +14,7 @@ Chaque skill est du texte brut : vous pouvez le lire, le copier, le modifier. Ce
 [![Dernière version](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
 [![Licence Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![testé par lui-même avant chaque version](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
-![agents Claude Code, Codex, Cursor, Hermes, OpenClaw](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-f0a04b.svg?labelColor=3b3b3b)
+![agents Claude Code, Codex, Antigravity, Grok, OpenCode, Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
 
 Pour tout avoir, dites simplement à votre agent :
 
@@ -42,8 +42,7 @@ Vous continuez à travailler exactement comme avant, avec l'agent de votre choix
    l'autre éditeur la découvre à froid et vous dit ce qui casserait en conditions réelles. L'auteur
    corrige la cause profonde, tour après tour, jusqu'à ce que la relecture revienne propre.
 2. **Une longue tâche tourne, vous allez vous coucher.** Dites « arm rotate-agent ». Si, dans la
-   nuit, le quota de l'agent au travail tombe au seuil, il passe la main à un agent tout frais de
-   l'autre éditeur. La consigne est vérifiée avant que le moindre fichier soit touché.
+   nuit, le quota de l'agent au travail tombe au seuil, il passe la main à un nouvel agent choisi selon la table de routage. La consigne est vérifiée avant que le moindre fichier soit touché.
 3. **Il faut que ce soit fait à une heure précise.** Donnez l'heure : « vérifie le build demain à 9 h »,
    ou « rédige le rapport tous les matins à 7 h ». Un agent démarre à l'heure dite et s'en
    charge, conversation ouverte ou fermée. `sno heartbeat --due` montre ce qui est planifié. Cette
@@ -77,14 +76,14 @@ quand quelqu'un doit partir. Un lead qui distribue le travail avec une définiti
 de la semaine les règles de la suivante.
 
 **Deux agents, deux rôles.** L'un exécute votre tâche, l'autre confronte le résultat à vos
-exigences. Peu importe qui fait quoi : Claude Code, Codex, Cursor et Hermes Agent savent tenir les
-deux rôles. Quand les deux sont installés, la relecture se fait chez l'autre, dans une session
-neuve qui ignore tout de la conversation de l'auteur. Constats et corrections, ils règlent ça
-entre eux.
+exigences. Claude Code, Codex, Antigravity, Grok Build, Hermes Agent et OpenCode savent tenir les
+deux rôles. Un fichier, la table de routage, dit qui relit le travail de qui. La relecture se fait
+toujours avec un modèle d'un autre éditeur, dans une session neuve qui ignore tout de la
+conversation de l'auteur. Constats et corrections, ils règlent ça entre eux.
 
 **Du travail qui s'achève pendant que vous dormez.** Vous l'armez avant d'aller vous coucher, et
 c'est tout. Quand l'abonnement de l'agent au travail commence à fondre, il rédige une note de
-passation tant qu'il en est encore capable, réveille un agent de l'autre éditeur et lui confie la
+passation tant qu'il en est encore capable, réveille l'agent choisi et lui confie la
 tâche avec le commit exact d'où repartir. Votre build, lui, se moque bien de savoir quel éditeur
 l'a terminé.
 
@@ -107,7 +106,7 @@ tampon qui en atteste. Un skill qui échoue n'est pas publié.
 | Ce qu'on a lu cette semaine | Ce qui règle le problème | Où |
 |---|---|---|
 | « Ma limite de 5 heures, cramée en 30 minutes. » | Arrêtez d'envoyer le plus gros modèle faire tout le boulot. Opus planifie et relit ; Codex écrit le code, appelé comme agent depuis la même session. Quand un abonnement est à sec, l'autre reprend la tâche à partir de la même mémoire. | `codex-coder`, `sno reach call` |
-| « 10 heures de travail de nuit perdues à cause de “this model is at capacity”. » | À 2 % de son quota, l'agent au travail rédige une note de passation et réveille l'agent de l'autre éditeur, qui reprend au commit exact. Vous, vous dormiez. | `rotate-agent` |
+| « 10 heures de travail de nuit perdues à cause de “this model is at capacity”. » | À 2 % de son quota, l'agent au travail rédige une note de passation et réveille l'agent choisi, qui reprend au commit exact. Vous, vous dormiez. | `rotate-agent` |
 | « 1 100 fichiers, 30 000 lignes. Je n'ai pas le budget de tokens pour relire leurs PR. » | Qui pousse relit d'abord : l'auteur lance une relecture par l'autre éditeur, dans une session neuve qui n'a jamais vu la conversation, et corrige ce qui revient avant que quiconque d'autre y jette un œil. | `peer-review` |
 | « Un sous-agent relecteur a vérifié chaque commit pendant deux semaines. 86 passages, il en a arrêté exactement un. » | Un harness qui se relit lui-même ne trouve rien de réel. Le relecteur est toujours un autre modèle, dans un autre harness, sans rien du chat de l'auteur. | `peer-review` |
 | « Codex ne finit jamais une relecture. » | Des plafonds en dur, écrits dans le skill : 3 tours pour du code, 5 pour un plan, 1 pour des tests, puis il s'arrête et attend un humain. Une exécution qui n'a rien écrit depuis 15 minutes est tuée, considérée comme bloquée. | `peer-review`, `codex-coder`, `heartbeat` |
@@ -157,6 +156,47 @@ dossier est sous
 `catch-report` met des chiffres dessus : combien de problèmes le deuxième agent a attrapés, à
 côté du nombre de problèmes que les agents ont attrapés dans leur propre travail, gardés séparés
 et jamais additionnés.
+
+## Vous décidez qui relit le travail de qui.
+
+Un fichier, `~/.config/sno/agent-harness-routing.toml`, dit à chaque agent vers qui se tourner
+pour une relecture, un binôme, un deuxième avis ou une passation, et dans quel ordre. Six agents
+participent : Claude Code, Codex, Antigravity (`agy`), Grok Build (`grok`), Hermes Agent et OpenCode.
+
+```toml
+[agents.claude-code]
+model = "claude-opus-5-5"
+[agents.agy]
+model = "gemini-4-neon-high"                          # Antigravity peut aussi utiliser Claude. Fixez le modèle que vous voulez.
+[agents.grok]
+model = "grok-4.7"
+[agents.opencode]
+model = "openai/gpt-6.1-sol"
+
+[routes]
+default     = [ { codex = 1, claude-code = 1 }, { agy = 2, grok = 1 } ]
+claude-code = [ { agy = 1 }, "default" ]               # Claude sollicite d'abord Antigravity
+codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
+```
+
+- **Ordre, répartition et choix fixes.** Chaque ligne est essayée groupe par groupe. Dans un
+  groupe, les agents se partagent le travail selon leur poids. Si la ligne se termine par
+  `"default"`, on passe à la ligne par défaut. Sinon, le choix reste fixe.
+- **Le quota d'abord.** Le quota de chaque agent est consulté avant de lui donner du travail.
+  Si l'éditeur compte par modèle, on vérifie le quota du modèle concerné. Quota épuisé, agent
+  déconnecté, délai dépassé ou réponse vide : dans tous ces cas, on passe au suivant.
+- **Toujours un autre éditeur.** Pour une relecture, un deuxième avis ou un binôme, le
+  modèle qui répond doit venir d'un autre éditeur que celui de l'auteur. C'est le modèle
+  qui compte, pas le nom de l'agent. S'il n'en reste aucun, un seul refus nomme chaque
+  agent et explique pourquoi il a été écarté. Il n'y a jamais de relecture silencieuse
+  chez le même éditeur. Une passation peut rester chez le même éditeur, pour que le travail
+  continue même si le quota s'épuise.
+- **Des modèles, pas seulement des agents.** Chaque agent utilise le modèle que vous désignez.
+  Antigravity et Hermes Agent peuvent utiliser des modèles de plusieurs éditeurs. Ils ne
+  participent qu'une fois leur modèle fixé. Si vous n'en indiquez pas pour OpenCode, il
+  utilise celui de sa propre configuration.
+- **Sans fichier, pas de surprise.** Sans ce fichier, Codex et Claude Code se relisent
+  mutuellement avec le même poids.
 
 ## Hier soir, j'ai engueulé mon agent. Il a pris des notes.
 
@@ -231,8 +271,10 @@ for this project. Check that `sno reach pair --help` works and tell me what is m
 before installing anything else.
 ```
 
-Agents compatibles avec Sno Station : Claude Code, Codex, Cursor, Hermes Agent et OpenClaw. Chaque skill déclare
-ce dont il a besoin de la part de l'agent. L'installation s'appuie sur cette déclaration pour l'installer en entier,
+Agents compatibles avec Sno Station : Claude Code, Codex, Antigravity, Grok Build, OpenCode,
+Hermes Agent, Cursor et OpenClaw. Les six premiers participent au choix de qui relit et de qui
+prend la relève. Chaque skill déclare ce dont il a besoin de la part de l'agent. L'installation
+s'appuie sur cette déclaration pour l'installer en entier,
 l'installer dans une version allégée, ou le laisser de côté quand l'agent ne peut pas l'exécuter.
 
 Les mises à jour arrivent toutes seules : `sno` se met à jour dès qu'il trouve une version plus récente. La
@@ -276,7 +318,7 @@ dans [skills/README.md](../../skills/README.md).
 
 *Les collègues relisent le travail des autres, et rien n'est terminé tant que l'audit n'est pas passé.*
 
-#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — un relecteur de l'autre éditeur, et des allers-retours jusqu'à ce que ce soit propre
+#### [peer-review](../../skills/J-peer-review-and-audit/peer-review/) — un relecteur d'un autre éditeur, et des allers-retours jusqu'à ce que ce soit propre
 
 - **Vraiment indépendant.** La relecture tourne dans une session neuve, sans rien de la
   conversation de l'auteur, et seule une réponse d'un autre éditeur compte. Il n'y a pas de
@@ -496,7 +538,7 @@ agents, et peut réveiller un autre agent pour qu'il les lise. Pas de démon, pa
 - **Agit tant que l'émetteur est encore en vie.** Il surveille le quota restant toutes les
   quelques minutes et passe la main à un seuil, pas après le refus, quand il est trop tard pour
   rédiger une consigne.
-- **Dans les deux sens :** de Codex vers Claude Code, ou de Claude Code vers Codex.
+- **Choix des agents :** Les revues et les passations suivent `${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml` pour `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode`. Une passation peut se faire chez le même fournisseur.
 - **Borné :** il se déclenche une seule fois, et vous pouvez limiter la durée de la surveillance.
 - **Un filet pour les fenêtres manquées :** si la fenêtre a été ratée, `sno rotate-agent-resume`
   lance le remplaçant à partir du relevé d'avancement sur disque.
@@ -508,8 +550,9 @@ s'épuise. Il faut les deux CLI connectées, et tmux.
 
 - **Met fin à la pire habitude :** découvrir qu'on n'a plus de quota en faisant un vrai appel et
   en lisant l'erreur.
-- **Lit Claude Code et Codex ensemble** en huit secondes environ, et vous dit quand le quota se
-  réinitialise.
+- **Consulte le quota de chaque agent de la table de routage :** Claude Code, Codex, Antigravity,
+  Grok Build, Hermes Agent et OpenCode. Il vous dit quand chaque quota se réinitialise.
+  Claude répond désormais en moins d'une seconde.
 - **Honnête sur les chiffres périmés :** il vérifie si la valeur est actuelle ou seulement la
   dernière connue, et le dit.
 - **N'interroge jamais de lui-même,** donc ne s'attire jamais de limite de débit à lui.
@@ -558,9 +601,9 @@ nouvelles, ou qu'une tâche doit avoir lieu à un moment où vous ne serez pas l
   répond avec des défauts concrets ou un « aucun défaut » explicite ; les deux continuent de
   s'échanger correctifs et relectures entre eux, et votre agent consulte le relecteur avant de
   déclarer que c'est propre.
-- **Vous dit quel genre de relecture vous avez eu.** Connecté à deux éditeurs, la relecture vient
-  de l'autre. Connecté à un seul, la paire tourne quand même et vous indique que la relecture est
-  restée chez celui-là.
+- **Toujours deux éditeurs.** La table de routage choisit l'agent qui réalise la tâche et un
+  relecteur d'un autre éditeur. Si aucun autre éditeur n'est disponible, le binôme refuse avant
+  de lancer qui que ce soit et indique pourquoi chaque agent a été écarté.
 - **Ne déclare pas propre trop tôt.** Une première relecture avec des constats est signalée comme
   ouverte ; pas de troisième relecteur, et pas de seconde paire parce que la première relecture
   n'était pas encore arrivée.

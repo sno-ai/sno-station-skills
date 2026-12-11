@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 START=$SECONDS
 usage() {
-  printf 'usage: rotate-agent-switch --agent hermes|openclaw|cursor --seat <address> --model <M> [--provider <P>] --original-model <O> --original-provider <OP>\n' >&2
+  printf 'usage: rotate-agent-switch --agent hermes --seat <address> --model <M> --provider <P> --original-model <O> --original-provider <OP>\n' >&2
   exit "${1:-2}"
 }
 AGENT='' SEAT='' MODEL='' PROVIDER='' ORIGINAL_MODEL='' ORIGINAL_PROVIDER=''
@@ -22,8 +22,13 @@ while (( $# )); do
     *) usage ;;
   esac
 done
-[[ "$AGENT" =~ ^(hermes|openclaw|cursor)$ && -n "$SEAT" && -n "$MODEL" && -n "$ORIGINAL_MODEL" ]] || usage
-[[ "$AGENT" == cursor || ( -n "$PROVIDER" && -n "$ORIGINAL_PROVIDER" ) ]] || usage
+case "$AGENT" in
+  cursor|openclaw|gemini)
+    printf 'rotate-agent-switch: sender %s is no longer routed; use claude-code, codex, agy, grok, hermes or opencode\n' "$AGENT" >&2
+    exit 2 ;;
+esac
+[[ "$AGENT" == hermes && -n "$SEAT" && -n "$MODEL" && -n "$ORIGINAL_MODEL" &&
+   -n "$PROVIDER" && -n "$ORIGINAL_PROVIDER" ]] || usage
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # Bound the attempt separately so recovery always has its own full budget.
 HARD_DEADLINE=$((START + 280)) DEADLINE=$((START + 100))
@@ -44,12 +49,7 @@ wait_idle() {
   while (( SECONDS < until && SECONDS < DEADLINE )); do
     footer="$(bounded 5 tmux capture-pane -p -t "$PANE")" || { error capture-pane 'seat footer unreadable'; return 1; }
     footer="$(tail -n 15 <<<"$footer")"
-    case "$AGENT" in
-      hermes)
-        if [[ "$footer" != *'msg=interrupt'* ]] && grep -q '^❯' <<<"$footer"; then return 0; fi ;;
-      openclaw) [[ "$footer" != *'connected | idle'* ]] || return 0 ;;
-      cursor) if grep -Eq '^[[:space:]]*[>❯][[:space:]]*$' <<<"$footer"; then return 0; fi ;;
-    esac
+    if [[ "$footer" != *'msg=interrupt'* ]] && grep -q '^❯' <<<"$footer"; then return 0; fi
     printf 'rotate-agent-switch: waiting for idle seat=%s elapsed=%ss deadline_in=%ss\n' "$SEAT" "$((SECONDS - START))" "$((DEADLINE - SECONDS))" >&2
     bounded 4 sleep 3 || return 1
   done
@@ -58,11 +58,7 @@ wait_idle() {
 }
 switch_turn() {
   local model="$1" provider="$2" answer actual answer_model='' current limit
-  case "$AGENT" in
-    hermes) COMMAND="/model $model --provider $provider" ;;
-    openclaw) COMMAND="/model $provider/$model" ;;
-    cursor) COMMAND="/model $model" ;;
-  esac
+  COMMAND="/model $model --provider $provider"
   wait_idle || return 1
   bounded 15 sno reach call "$SEAT" "$COMMAND" --raw >/dev/null || { error model-command 'raw send refused'; return 1; }
   wait_idle || return 1
@@ -72,13 +68,9 @@ switch_turn() {
   [[ -n "$answer" ]] || { error confirm 'no new assistant answer'; return 1; }
   current="$(bounded 20 sno subscription-quota-check --agent "$AGENT" --seat "$SEAT" --json)" ||
     error read-model 'quota read returned nonzero; inspecting model JSON'
-  if [[ "$AGENT" == cursor ]]; then
-    actual="$(jq -r '.provider // empty' <<<"$current")"
-  else
-    actual="$(bounded 30 "$HERE/rotate-agent-answer-provider" --agent "$AGENT" --seat "$SEAT" --latest --with-model)" || { error confirm 'answer provider unknown'; return 1; }
-    read -r actual answer_model <<<"$actual"
-  fi
-  [[ "$actual" == "$provider" || ( "$AGENT" == cursor && -z "$provider" ) ||
+  actual="$(bounded 30 "$HERE/rotate-agent-answer-provider" --agent hermes --seat "$SEAT" --latest --with-model)" || { error confirm 'answer provider unknown'; return 1; }
+  read -r actual answer_model <<<"$actual"
+  [[ "$actual" == "$provider" ||
      ( "$actual" == custom && "$answer_model" == "$model" &&
        ! "$provider" =~ ^(openai|openai-codex|codex|chatgpt|anthropic|claude|google|gemini|xai|grok|openrouter|deepseek|nvidia|zai|kimi|minimax)$ ) ]] ||
     { error confirm "wrong provider expected=$provider actual=$actual answer_model=$answer_model"; return 1; }

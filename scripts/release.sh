@@ -4,8 +4,10 @@
 #   scripts/release.sh bump              set the plugin version to 1.0.<UTC time YYYYmmddHHMM> in the three plugin
 #                                        manifests. It only edits them: commit them on a release branch, push it
 #                                        and open its pull request yourself, then run candidate on that branch
-#   scripts/release.sh candidate         from a clean checkout whose HEAD is on GitHub (the release pull request's
-#                                        head), build final-skills.tar.gz and create the next version as a prerelease
+#   scripts/release.sh candidate [vMAJOR.MINOR.PATCH]
+#                                        from a clean checkout whose HEAD is on GitHub, build final-skills.tar.gz
+#                                        and create a prerelease. Defaults to the latest stable tag with PATCH + 1;
+#                                        an explicit tag must be greater than the latest stable tag and unused.
 #   scripts/release.sh promote <tag>     after that pull request merged: check that main has exactly the tested tree,
 #                                        then replace the prerelease with the stable release <tag> on main, same archive
 #
@@ -19,7 +21,7 @@ readonly MANIFESTS=(.codex-plugin/plugin.json plugins/sno-station-standalone/.cl
   plugins/sno-station-standalone/.codex-plugin/plugin.json)
 log() { printf 'release: %s\n' "$*" >&2; }
 die() { log "$*"; exit 1; }
-usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 for program in git jq gh python3; do command -v "$program" >/dev/null || die "$program is not installed"; done
 cd "$repo"
 
@@ -42,7 +44,7 @@ case "${1:-}" in
     log "plugin version set to $version in ${#MANIFESTS[@]} manifests; commit them on the release branch"
     ;;
   candidate)
-    [[ $# -eq 1 ]] || usage
+    [[ $# -le 2 ]] || usage
     [[ -z "$(git status --porcelain)" ]] || die "the checkout has uncommitted changes"
     sha="$(git rev-parse HEAD)"
     gh api "repos/$GH_REPO/commits/$sha" --jq .sha >/dev/null 2>&1 || die "HEAD ${sha:0:12} is not on GitHub; push the release branch first"
@@ -50,8 +52,20 @@ case "${1:-}" in
     [[ "$(jq -r .isPrerelease <<<"$latest")" == false ]] || die "the latest release is a prerelease; promote or delete it first"
     old_tag="$(jq -r .tagName <<<"$latest")"
     [[ "$old_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || die "the latest release tag '$old_tag' is not vMAJOR.MINOR.PATCH"
-    version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
-    tag="v$version"
+    if [[ $# -eq 2 ]]; then
+      tag="$2"
+      [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+        die "candidate tag '$tag' must be vMAJOR.MINOR.PATCH (latest stable tag: $old_tag)"
+      LC_ALL=C sort -cu -t. -k1,1n -k2,2n -k3,3n <<<"${old_tag#v}"$'\n'"${tag#v}" 2>/dev/null ||
+        die "candidate tag '$tag' must be greater than latest stable tag '$old_tag'"
+      remote_tag="$(git ls-remote --tags --refs "https://github.com/$GH_REPO.git" "refs/tags/$tag")" ||
+        die "could not check whether tag '$tag' exists on GitHub"
+      [[ $'\n'"$remote_tag"$'\n' != *$'\t'"refs/tags/$tag"$'\n'* ]] || die "tag '$tag' already exists on GitHub"
+      version="${tag#v}"
+    else
+      version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+      tag="v$version"
+    fi
     ! gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1 || die "release $tag already exists"
     out="$(mktemp -d)"; trap 'rm -rf -- "$out"' EXIT
     bash scripts/build.sh --archive "$out"
