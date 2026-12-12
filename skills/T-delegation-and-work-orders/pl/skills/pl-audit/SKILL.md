@@ -1,6 +1,8 @@
 ---
 name: pl-audit
 description: "PL (Project Lead) role sub-skill for acceptance and close-audit. Loaded ONLY through the pl core routing table; NEVER auto-load from context, never invoke directly."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:

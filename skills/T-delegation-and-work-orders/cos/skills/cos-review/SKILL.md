@@ -1,6 +1,8 @@
 ---
 name: cos-review
 description: "Review PL self-approvals, estimates, board drift, and close quality after a declared night shift. Loaded ONLY by the cos core via its routing table; NEVER auto-load from context or invoke directly."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:

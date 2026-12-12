@@ -16,9 +16,9 @@
 set -Eeuo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-readonly GH_REPO=sno-ai/sno-station-skills
-readonly MANIFESTS=(.codex-plugin/plugin.json plugins/sno-station-standalone/.claude-plugin/plugin.json
-  plugins/sno-station-standalone/.codex-plugin/plugin.json)
+readonly GH_REPO=sno-ai/agent-skills
+readonly MANIFESTS=(.codex-plugin/plugin.json plugins/sno-agent-skills-standalone/.claude-plugin/plugin.json
+  plugins/sno-agent-skills-standalone/.codex-plugin/plugin.json)
 log() { printf 'release: %s\n' "$*" >&2; }
 die() { log "$*"; exit 1; }
 usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -27,7 +27,7 @@ cd "$repo"
 
 # shellcheck disable=SC2016  # the backticks are Markdown, not command substitution
 notes() {
-  printf '# Sno Station skills %s\n\nThe team skills your agents share: peer review, handoff, delegation, reporting and learning from mistakes. Install them with `sno setup`.\n\nAlready installed? Run `sno update`.\n' "$1"
+  printf '# Sno Agent Skills %s\n\nThe team skills your agents share: peer review, handoff, delegation, reporting and learning from mistakes. Install them with `sno setup`.\n\nAlready installed? Run `sno update`.\n' "$1"
 }
 
 case "${1:-}" in
@@ -70,7 +70,7 @@ case "${1:-}" in
     out="$(mktemp -d)"; trap 'rm -rf -- "$out"' EXIT
     bash scripts/build.sh --archive "$out"
     gh release create "$tag" "$out/final-skills.tar.gz" --repo "$GH_REPO" --target "$sha" --prerelease \
-      --title "Sno Station skills $version (candidate)" --notes "$(notes "$version")" >/dev/null ||
+      --title "Sno Agent Skills $version (candidate)" --notes "$(notes "$version")" >/dev/null ||
       die "creating prerelease $tag failed"
     log "prerelease $tag created from ${sha:0:12}; test it with: sno setup --skills-version $tag"
     printf '%s\n' "$tag"
@@ -93,7 +93,7 @@ case "${1:-}" in
     version="${tag#v}"
     gh release delete "$tag" --repo "$GH_REPO" --cleanup-tag --yes || die "deleting prerelease $tag failed"
     gh release create "$tag" "$out/final-skills.tar.gz" --repo "$GH_REPO" --target "$main_sha" --latest \
-      --title "Sno Station skills $version" --notes "$(notes "$version")" >/dev/null ||
+      --title "Sno Agent Skills $version" --notes "$(notes "$version")" >/dev/null ||
       die "creating release $tag on main failed after the prerelease was deleted; users still get the previous release. The tested archive is kept at $out/final-skills.tar.gz: gh release create $tag $out/final-skills.tar.gz --repo $GH_REPO --target $main_sha --latest"
     rm -rf -- "$out"
     log "released $tag on main ${main_sha:0:12}"

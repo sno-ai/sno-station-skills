@@ -1,6 +1,8 @@
 ---
 name: pl-dispatch
 description: "PL (Project Lead) role sub-skill for opening and scheduling journeys. Loaded ONLY through the pl core routing table; NEVER auto-load from context, never invoke directly."
+metadata:
+  internal: true
 requires:
   programs:
     - {name: reach, min_version: "2.0"}

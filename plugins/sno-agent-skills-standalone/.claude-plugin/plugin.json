@@ -1,0 +1,20 @@
+{
+  "name": "sno-agent-skills-standalone",
+  "displayName": "Sno Agent Skills (standalone)",
+  "description": "Twelve skills from Sno Agent Skills for review, intent checks, end-to-end triage, work briefs, Shell, TypeScript, Python and Rust coding, and test writing that run without Sno Station programs or hooks.",
+  "author": {
+    "name": "Sno Agent Skills contributors",
+    "url": "https://github.com/sno-ai/agent-skills"
+  },
+  "homepage": "https://github.com/sno-ai/agent-skills",
+  "repository": "https://github.com/sno-ai/agent-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "code-review",
+    "simplicity",
+    "intent",
+    "end-to-end",
+    "charter"
+  ],
+  "version": "1.0.202612122332"
+}

@@ -3,7 +3,7 @@
 #
 #   scripts/build.sh --sync            rewrite the generated files in this checkout: the skill lists in
 #                                      .claude-plugin/marketplace.json and .codex-plugin/plugin.json, and the
-#                                      real copies under plugins/sno-station-standalone/
+#                                      real copies under plugins/sno-agent-skills-standalone/
 #   scripts/build.sh --check           fail when --sync would change anything (the pull request check)
 #   scripts/build.sh --archive <dir>   check every unit and write <dir>/final-skills.tar.gz, the archive
 #                                      `sno setup` installs; needs a clean checkout, and takes committed files only
@@ -28,7 +28,7 @@ sync() {
   # copy per agent (overlay/<agent>/) is listed with Claude's copy here and Codex's copy in the Codex manifest.
   skill_dirs="$(cd "$tree" && find skills -name SKILL.md -printf './%h\n' | LC_ALL=C sort)"
   claude_dirs="$(awk '!/\/overlay\// || /\/overlay\/claude$/' <<<"$skill_dirs")"
-  jq --arg dirs "$claude_dirs" '(.plugins[] | select(.name == "sno-station")).skills = ($dirs | split("\n"))' \
+  jq --arg dirs "$claude_dirs" '(.plugins[] | select(.name == "sno-agent-skills")).skills = ($dirs | split("\n"))' \
     "$marketplace" >"$marketplace.tmp"
   mv -f -- "$marketplace.tmp" "$marketplace"
   codex_manifest="$tree/.codex-plugin/plugin.json"
@@ -38,11 +38,11 @@ sync() {
     mv -f -- "$codex_manifest.tmp" "$codex_manifest"
   fi
   # A directory submission ships only its plugin folder, so the standalone folder holds real copies of its skills.
-  standalone="$tree/plugins/sno-station-standalone"
+  standalone="$tree/plugins/sno-agent-skills-standalone"
   if [[ -d "$standalone" ]]; then
     rm -rf -- "$standalone/skills"
     mkdir -p -- "$standalone/skills"
-    wanted="$(jq -r '.plugins[] | select(.name == "sno-station-standalone") | .skills[] | sub("^\\./skills/"; "")' "$marketplace")"
+    wanted="$(jq -r '.plugins[] | select(.name == "sno-agent-skills-standalone") | .skills[] | sub("^\\./skills/"; "")' "$marketplace")"
     while IFS= read -r dir; do
       name="$(sed -n 's/^name: *//p' "$tree/$dir/SKILL.md" | head -n 1)"
       if grep -qxF -- "$name" <<<"$wanted"; then cp -a -- "$tree/$dir" "$standalone/skills/$name"; fi

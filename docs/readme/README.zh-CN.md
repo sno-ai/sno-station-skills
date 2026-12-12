@@ -1,38 +1,46 @@
-# Sno：聪明的 agent，老师傅的习惯，一天比一天强
+# Sno Agent Skills — 适用于 Claude Code、Codex、Antigravity、Grok Build、OpenCode 和 Hermes Agent
+
+有了 Sno Agent Skills，Claude Code、Codex、Antigravity、Grok Build、OpenCode 和 Hermes Agent 就能按技能里的步骤审代码、精简改动，把没做完的活儿交给另一个 agent。
 
 **Read in other languages:** [English](../../README.md) · **中文** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [繁體中文](README.zh-TW.md)
 
-![Sno Station——agent 们，集合！一人计短，二人计长，睡一觉起来更聪明。](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/hero-banner.png)
+不用装 Sno Station，直接挑你要的技能。
 
-**你的 AI agent 是个天资过人的新员工，可惜入职第一天就没人带。这套技能，让它们学会一支真刀真枪交付过的团队的做事习惯。** 一个写，另一个来审。额度快见底之前，先把交接单写好，换一个 agent 从同一个 commit 接着干。想说“做完了”？先拿出一次真实运行来。每天夜里，它们还会把白天复个盘，提出新规矩，等你点头才算数。
+```bash
+npx skills add sno-ai/agent-skills
+```
 
-支持 **Claude Code、Codex、Antigravity、Grok Build、OpenCode 和 Hermes Agent**，Cursor 和 OpenClaw 也行。agent 跑得动的技能，整套装上；跑不动的，装一个精简版。
+只装一个的话，把 `<name>` 换成技能名，比如 `less-is-more`。
 
-每个技能都是纯文本，能读、能抄、能改。[Sno Station](https://github.com/sno-ai/sno-station) 往你现有的 agent 里装的就是这一套；我们自己天天开发 Sno Station，用的也是它。
+```bash
+npx skills add sno-ai/agent-skills --skill <name>
+```
 
-[![GitHub star 数](https://img.shields.io/github/stars/sno-ai/sno-station-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/stargazers)
-[![最新版本](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
+有些技能运行时会用到 Sno Station 的程序。想把所有技能和配套程序一起装好，就对 agent 说 `install sno.ai from GitHub`。
+
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 让另一家厂商的 AI 在新对话里审你的改动。
+- [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — 留下能解决问题的代码，删掉多余的部分。
+- [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — 在额度用完前把任务交给另一个 agent，告诉它从哪次提交接着做。
+- [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — 先核实你提要求时的假设，再把要求改写得更具体，等你确认。
+
+## 技能一览
+
+| 类别 | 技能 |
+|---|---|
+| [互审与验收](#j--互审与验收) | `agentic-walkthrough`, `cross-vendor-security-audit`, `e2e-red-triage`, `first-principles-review`, `less-is-more`, `owner-intent-audit`, `peer-review`, `test-writer` |
+| [搭建与上线](#m--搭建与上线) | `e2e-environment-preflight`, `codex-coder`, `medic`, `python-coder`, `rust-coder`, `shellscript-coder`, `sno-cli`, `ts-coder` |
+| [沟通与交接](#s--沟通与交接) | `handoff`, `heartbeat`, `join-talk`, `reach`, `rotate-agent`, `subscription-quota-check`, `tag-team` |
+| [汇报与透明](#h--汇报与透明) | `agentic-time-estimate`, `away-brief`, `catch-report` |
+| [派活与工单](#t--派活与工单) | `charter`, `cos`, `cos-review`, `cos-watch`, `deliver`, `pl`, `pl-audit`, `pl-dispatch`, `pl-env`, `pl-watch`, `think-deeper` |
+| [复盘与改进](#r--复盘与改进) | `rem-reflect`, `cos-evolve`, `pl-analyze` |
+
+[技能一览](#技能一览) · [安装](#安装) · [我们自己机器上的故事](#我睡了它们自己交了个班) · [用了之后有什么不一样](#用了之后有什么不一样) · [吐槽与解法](#这周大家在吐槽什么以及怎么治) · [凭什么信得过](#凭什么信得过) · [写给技能作者](#写给技能作者) · [许可证](#许可证) · [这套技能和 Sno Station](#这套技能和-sno-station)
+
+[![GitHub star 数](https://img.shields.io/github/stars/sno-ai/agent-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/stargazers)
+[![最新版本](https://img.shields.io/github/v/release/sno-ai/agent-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/releases/latest)
 [![许可证 Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![每个版本发布前都自测过](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
 ![支持的 agent：Claude Code、Codex、Antigravity、Grok、OpenCode、Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
-
-想要全部技能，对你的 agent 说一句：
-
-```text
-install sno.ai from GitHub
-```
-
-agent 会装好 Sno Station，找出你电脑上它支持的那些 agent，把每个技能连同技能要调用的程序一起配好。然后挑一个试试：
-
-```text
-peer-review this
-```
-
-另一个 agent 会开一个全新的会话来读你的改动。它压根没看过你们之前聊了什么，只管告诉你：真用起来，哪里会坏。[只想要一个技能，或者想装成插件？](#安装)
-
-**第一次来？** 这套技能只是一半。另一半是 [Sno Station](https://github.com/sno-ai/sno-station)，技能就跑在这个工作站上：agent 之间[能互相发消息](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md)，[活儿可以定点开工](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md)，大家还共用一份记忆。
-
-[用了之后有什么不一样](#用了之后有什么不一样) · [为什么是这套技能](#为什么是这套技能) · [吐槽与解法](#这周大家在吐槽什么以及怎么治) · [我们自己机器上的故事](#我睡了它们自己交了个班) · [安装](#安装) · [技能一览](#技能一览) · [凭什么信得过](#凭什么信得过) · [这套技能和 Sno Station](#这套技能和-sno-station) · [写给技能作者](#写给技能作者) · [许可证](#许可证)
 
 ## 用了之后有什么不一样
 
@@ -44,24 +52,6 @@ peer-review this
 4. **你回来了。** 说 "away brief"。一页纸，最多 60 行：做完了什么，卡在哪儿、为什么卡，什么在等你回话，花了多少额度。
 5. **有活要交给别人干。** 说 "write a charter"。你会拿到一份文件，写清楚交付什么、哪些不许碰、你已经拍板的事，以及每一项验收标准怎么证明。之后任何 agent 都能 `deliver` 它，每一项检查都要靠一次有记录的真实运行来证明。
 6. **每天晚上，团队开复盘会。** 夜间循环把你所有 agent 当天的会话读一遍，找出反复犯的错，提出经验和技能改动。早上你用 `sno rem-reflect accept <id>` 收下你认可的那些。不点这个 accept，什么都不会变。
-
-## 为什么是这套技能
-
-单个 AI agent，就是个天资过人、却没有同事的新员工。自己写的自己审，看不见的地方永远看不见。额度一用完就当场撂挑子：凌晨三点，你的构建刚跑到一半。测试一绿它就说“做完了”，其实啥也没发生。你没要的东西，它一口气给你搭三层。明天它还会犯今天的错，因为没人跟它说过。
-
-**Sno Station Skills 修的是团队，不是模型。** 这套技能由 [Sno Station](https://github.com/sno-ai/sno-station) 装进你已经在用的 agent，让它们学会好团队都有的那些习惯：另一家厂商的第二双眼睛；有人要走时干干净净的交接班；一个带着书面“完成标准”派活的组长；你回来时的一页纸简报；还有每晚一次复盘，把这周踩过的坑变成下周的规矩。
-
-**两个 agent，各管一摊。** 一个执行你的任务，另一个对照你的要求审查结果。Claude Code、Codex、Antigravity、Grok Build、Hermes Agent 和 OpenCode 都能担任任一角色，谁审谁的活儿由路由表决定。审查总是用另一家厂商的模型，在一个全新的会话里跑，作者的聊天记录一句不带。发现了什么、怎么改，两个 agent 自己来回对。
-
-**你睡你的，活儿照样收尾。** 睡前把它打开；干活的 agent 订阅快见底时，趁自己还能动，先写好交接单，叫醒选出的 agent，连同该接着干的那个 commit 一起交过去。构建才不管最后是哪家收的尾。
-
-**“做完了”得拿证据说话。** 每个任务都可以带一张写好的验收清单，每一项都由一次真实运行判定过还是不过。agent 嘴上说完了，不算。
-
-**出厂之前先自测。** 每个版本里的每个技能，都在一份干净副本上跑过自己的自测，扫过一遍个人路径和残留，还盖着一个证明这件事的戳。没过的技能不发布。
-
-![工作原理：两个 agent，一个共享工作区，你得到的三样东西](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/squad-how-it-works.png)
-
-**现在就点个 Star。下回凌晨两点 agent 又在你面前卡死，你会想知道这东西在哪儿。**
 
 ## 这周大家在吐槽什么，以及怎么治
 
@@ -169,7 +159,7 @@ curl -fsSL https://sno.ai/install | sh
 **`peer-review`** 请另一家模型厂商的审查者来检查代码、计划和文档。它需要 Sno Station 的程序和一个已登录的审查者。这段提示词会先检查这些依赖。
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/sno-station-skills
+Install only the peer-review skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 Check its dependencies and tell me what is missing before installing anything else.
 ```
@@ -177,14 +167,14 @@ Check its dependencies and tell me what is missing before installing anything el
 **`less-is-more`** 帮你的 agent 少写代码，砍掉不必要的复杂度。不装 Sno Station 也能用。
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/sno-station-skills
+Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 ```
 
 **`tag-team`** 让两个 agent 搭档干一件事：一个做，一个审，发现的问题它们自己商量着解决。它需要 Sno Station 的 Reach 程序，这段提示词会先检查它在不在。
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/sno-station-skills
+Install only the tag-team skill from https://github.com/sno-ai/agent-skills
 for this project. Check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
@@ -198,31 +188,22 @@ Sno Station 支持的 agent：Claude Code、Codex、Antigravity、Grok Build、O
 Claude Code：
 
 ```bash
-claude plugin marketplace add sno-ai/sno-station-skills
-claude plugin install sno-station@sno-ai
+claude plugin marketplace add sno-ai/agent-skills
+claude plugin install sno-agent-skills@sno-ai
 ```
 
 Codex：
 
 ```bash
-codex plugin marketplace add sno-ai/sno-station-skills
-codex plugin add sno-station@sno-ai
+codex plugin marketplace add sno-ai/agent-skills
+codex plugin add sno-agent-skills@sno-ai
 ```
 
-`sno-station` 包含全部技能；其中大多数会调用 Sno Station 的程序，所以 Sno Station 也得装上。如果只要那 12 个不依赖 Sno Station 的技能，改装 `sno-station-standalone@sno-ai`。
+`sno-agent-skills` 包含全部技能；其中大多数会调用 Sno Station 的程序，所以 Sno Station 也得装上。如果只要那 12 个不依赖 Sno Station 的技能，改装 `sno-agent-skills-standalone@sno-ai`。
 
-## 技能一览
+## 技能详解
 
-39 个技能，打包成 30 个单元发布，按一支团队必须会的六件事归类。一个单元就是一个技能，或者一小组一起安装的技能家族。带链接的完整目录在 [skills/README.md](../../skills/README.md)。
-
-| | 类别 | 你的 agent 能用它做什么 |
-|---|---|---|
-| **J** | [互审与验收](#j--互审与验收) | 互相检查对方的活儿，拿不出证据，绝不说“做完了”。 |
-| **M** | [搭建与上线](#m--搭建与上线) | 在任何机器上一步配好；哪里坏了，用大白话一行一行告诉你。 |
-| **S** | [沟通与交接](#s--沟通与交接) | 互相发消息；一个干不下去了，另一个带着完整上下文接手。 |
-| **H** | [汇报与透明](#h--汇报与透明) | 让你看到做完了什么、拦下了什么、花了多少。 |
-| **T** | [派活与工单](#t--派活与工单) | 带着书面的完成标准派活，还能带领其他 agent。 |
-| **R** | [复盘与改进](#r--复盘与改进) | 从自己的错误里学习，每一处改动都要你批准。 |
+[skills/README.md](../../skills/README.md)
 
 ### J · 互审与验收
 
@@ -502,22 +483,6 @@ codex plugin add sno-station@sno-ai
 
 任何一关没过的技能，不发布。戳由发布构建写入，从不手写。所有技能文本都是英文，你用什么语言跟 agent 说话，它就用什么语言照着做，跟它说中文也一样。
 
-## 这套技能和 Sno Station
-
-技能是习惯，[Sno Station](https://github.com/sno-ai/sno-station) 是让这些习惯跑起来的工作站：它们共用的记忆、触发交接的额度监控、agent 之间的消息，还有每晚写经验的那次运行。装上 Sno Station，这里的每个技能都跟着来。
-
-| 你想要 | 去这里 |
-|---|---|
-| 整个工作站，以及今天哪些功能能在哪个 agent 上跑 | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
-| 跨窗口、跨电脑互发消息的 agent | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
-| 到你说的时间点就开工的活儿 | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
-| 技能调用的每一条 `sno` 命令 | [命令手册](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
-| 上面那些故事背后的原始记录 | [证据文件夹](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
-| 问个问题，或者晒晒你做的东西 | [Discussions](https://github.com/sno-ai/sno-station-skills/discussions) |
-| 找个小改动练练手 | [Good first issues](https://github.com/sno-ai/sno-station-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 和 [CONTRIBUTING.md](../../CONTRIBUTING.md) |
-
-**两个仓库都点个 Star 吧。** 我们就是用这套技能做 Sno Station 的。我们自己值夜班学到的东西，一版接一版，都会发布到这里。
-
 ## 写给技能作者
 
 ### 目录结构
@@ -559,3 +524,17 @@ requires:
 ## 许可证
 
 Apache-2.0。从头到尾都开源。详见 [LICENSE](../../LICENSE)。
+
+## 这套技能和 Sno Station
+
+| 你想要 | 去这里 |
+|---|---|
+| 整个工作站，以及今天哪些功能能在哪个 agent 上跑 | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
+| 跨窗口、跨电脑互发消息的 agent | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
+| 到你说的时间点就开工的活儿 | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
+| 技能调用的每一条 `sno` 命令 | [命令手册](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
+| 上面那些故事背后的原始记录 | [证据文件夹](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
+| 问个问题，或者晒晒你做的东西 | [Discussions](https://github.com/sno-ai/agent-skills/discussions) |
+| 找个小改动练练手 | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 和 [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+
+用 [Sno Station](https://github.com/sno-ai/sno-station)，不同厂商的 agent 就能共用记忆、互发消息、接着做对方没做完的活儿。

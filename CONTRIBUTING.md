@@ -1,11 +1,11 @@
-# Contributing to Sno Station skills
+# Contributing to Sno Agent Skills
 
 Thanks for helping. This page is short on purpose.
 
 ## Before you start
 
-- **Questions and ideas** go to [Discussions](https://github.com/sno-ai/sno-station-skills/discussions).
-- **Bugs and requests** go to [issues](https://github.com/sno-ai/sno-station-skills/issues).
+- **Questions and ideas** go to [Discussions](https://github.com/sno-ai/agent-skills/discussions).
+- **Bugs and requests** go to [issues](https://github.com/sno-ai/agent-skills/issues).
 - **Security problems** never go in a public issue. See [SECURITY.md](SECURITY.md).
 
 ## How we take your change

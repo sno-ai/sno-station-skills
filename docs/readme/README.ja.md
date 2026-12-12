@@ -1,38 +1,46 @@
-# Sno: 賢いエージェントに、ベテランの流儀を。昨日より今日、今日より明日。
+# Sno Agent Skills — Claude Code、Codex、Antigravity、Grok Build、OpenCode、Hermes Agent 向け
+
+Sno Agent Skills を使うと、Claude Code、Codex、Antigravity、Grok Build、OpenCode、Hermes Agent がコードをレビューし、変更をシンプルにし、別のエージェントに作業を引き継げます。
 
 **Read in other languages:** [English](../../README.md) · [中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [한국어](README.ko.md) · **日本語** · [繁體中文](README.zh-TW.md)
 
-![Sno Station — Agents, assemble. 一人より二人。そして朝には、もっと賢く。](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/hero-banner.png)
+Sno Station をインストールせずに、使いたいスキルを選べます。
 
-**AI エージェントは、とびきり優秀な新人です。ただし、面倒を見てくれる先輩はひとりもいない。このスキル集は、何度もリリースをくぐり抜けてきたチームの作法を、エージェントに身につけさせます。** 作る係とレビューする係は、別のエージェント。クォータが尽きる前に引き継ぎメモを書き、別のエージェントがまったく同じコミットから続きを拾う。実際に動かして証明するまで、「終わりました」とは誰にも言わせない。そして毎晩その日をふりかえり、新しいルールを提案します。採用するかどうかは、あなたが決めます。
+```bash
+npx skills add sno-ai/agent-skills
+```
 
-対応エージェントは **Claude Code、Codex、Antigravity、Grok Build、OpenCode、Hermes Agent**、そして Cursor と OpenClaw。エージェントが実行できるスキルはフル機能で、実行しきれないものは機能を絞った形でインストールされます。
+1 つだけインストールするには、`<name>` を `less-is-more` などのスキル名に置き換えてください。
 
-スキルはすべてプレーンテキスト。読めるし、コピーできるし、書き換えられます。[Sno Station](https://github.com/sno-ai/sno-station) が、いま使っているエージェントにそのまま入れるスキルであり、私たち自身が Sno Station を作るために毎日使っているスキルでもあります。
+```bash
+npx skills add sno-ai/agent-skills --skill <name>
+```
 
-[![GitHub スター](https://img.shields.io/github/stars/sno-ai/sno-station-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/stargazers)
-[![最新リリース](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
+一部のスキルの実行には Sno Station のプログラムが必要です。プログラムも含めてすべて入れるには、エージェントに `install sno.ai from GitHub` と伝えてください。
+
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 別のベンダーの AI が新しいセッションで変更をレビューします。
+- [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — 問題の解決に必要なコードを残し、余計な複雑さを取り除きます。
+- [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — 利用上限に達する前に、作業内容と再開するコミットを別のエージェントに引き継ぎます。
+- [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — 依頼の前提を確かめ、より具体的な依頼文を提案して、あなたの承認を待ちます。
+
+## スキル一覧
+
+| カテゴリ | スキル |
+|---|---|
+| [レビューと監査](#j--レビューと監査) | `agentic-walkthrough`, `cross-vendor-security-audit`, `e2e-red-triage`, `first-principles-review`, `less-is-more`, `owner-intent-audit`, `peer-review`, `test-writer` |
+| [ビルドと展開](#m--ビルドと展開) | `e2e-environment-preflight`, `codex-coder`, `medic`, `python-coder`, `rust-coder`, `shellscript-coder`, `sno-cli`, `ts-coder` |
+| [連絡と引き継ぎ](#s--連絡と引き継ぎ) | `handoff`, `heartbeat`, `join-talk`, `reach`, `rotate-agent`, `subscription-quota-check`, `tag-team` |
+| [報告と見える化](#h--報告と見える化) | `agentic-time-estimate`, `away-brief`, `catch-report` |
+| [委任と作業指示](#t--委任と作業指示) | `charter`, `cos`, `cos-review`, `cos-watch`, `deliver`, `pl`, `pl-audit`, `pl-dispatch`, `pl-env`, `pl-watch`, `think-deeper` |
+| [ふりかえりと改善](#r--ふりかえりと改善) | `rem-reflect`, `cos-evolve`, `pl-analyze` |
+
+[スキル一覧](#スキル一覧) · [インストール](#インストール) · [うちのマシンで起きた実話](#寝ている間にシフト交代は済んでいた) · [あなたの毎日はこう変わる](#あなたの毎日はこう変わる) · [現場の悲鳴と、その処方箋](#現場の悲鳴とその処方箋) · [信頼できる理由](#信頼できる理由) · [スキル作者の方へ](#スキル作者の方へ) · [ライセンス](#ライセンス) · [スキルと Sno Station の関係](#スキルと-sno-station-の関係)
+
+[![GitHub スター](https://img.shields.io/github/stars/sno-ai/agent-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/stargazers)
+[![最新リリース](https://img.shields.io/github/v/release/sno-ai/agent-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/releases/latest)
 [![ライセンス Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![リリースごとにセルフテスト済み](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
 ![対応エージェント：Claude Code、Codex、Antigravity、Grok、OpenCode、Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
-
-スキルを全部入れるなら、エージェントにこう伝えるだけです。
-
-```text
-install sno.ai from GitHub
-```
-
-エージェントが Sno Station をインストールし、パソコン上で見つかった対応エージェントすべてに、全スキルとスキルが呼び出すプログラムをセットアップします。さっそく試してみましょう。
-
-```text
-peer-review this
-```
-
-別のエージェントが、これまでの会話を一切知らない新しいセッションで変更を読み、実際に使ったときに何が壊れるかを報告します。[スキルをひとつだけ、またはプラグインで入れたい場合は？](#インストール)
-
-**はじめての方へ。** このスキル集は全体の半分です。残りの半分は、スキルが動くワークステーション [Sno Station](https://github.com/sno-ai/sno-station)。エージェント同士が[メッセージをやり取り](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md)し、[決めた時刻に作業が始まり](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md)、全員でひとつの記憶を共有します。
-
-[あなたの毎日はこう変わる](#あなたの毎日はこう変わる) · [なぜこのスキルなのか](#なぜこのスキルなのか) · [現場の悲鳴と、その処方箋](#現場の悲鳴とその処方箋) · [うちのマシンで起きた実話](#寝ている間にシフト交代は済んでいた) · [インストール](#インストール) · [スキル一覧](#スキル一覧) · [信頼できる理由](#信頼できる理由) · [スキルと Sno Station の関係](#スキルと-sno-station-の関係) · [スキル作者の方へ](#スキル作者の方へ) · [ライセンス](#ライセンス)
 
 ## あなたの毎日はこう変わる
 
@@ -57,43 +65,6 @@ peer-review this
 6. **毎晩、チームでふりかえり。** 夜のループが全エージェントのその日のセッションを読み、繰り返される
    ミスを見つけ、教訓とスキルの変更を提案します。朝、気に入ったものを
    `sno rem-reflect accept <id>` で採用してください。その accept がない限り、何も変わりません。
-
-## なぜこのスキルなのか
-
-AI エージェントが一人きりなら、それは先輩のいない優秀な新人です。自分の仕事を自分でレビューするから、
-見えないものはずっと見えない。午前 3 時、ビルドの途中でクォータが切れたら、そこでぴたりと止まる。
-テストが緑なら「終わりました」と言うけれど、実際には何も起きていない。頼んでもいない仕組みを三重に
-組み上げる。そして明日も今日と同じミスをする。誰もそれを教えていないからです。
-
-**Sno Station Skills が直すのは、モデルではなくチームです。** このスキル集は、
-[Sno Station](https://github.com/sno-ai/sno-station) が、いま使っているエージェントにそのまま入れる
-スキルです。良いエンジニアリングチームなら当たり前の習慣を、エージェントに持たせます。別ベンダーによる
-もう一組の目。誰かが抜けるときのきれいな引き継ぎ。「どうなったら完了か」を書面にして仕事を配る
-リーダー。戻ってきたあなたに渡す 1 ページの報告。そして今週のミスを来週のルールに変える、毎晩の
-ふりかえり。
-
-**エージェントは二人、役割は別。** 一人があなたのタスクを実行し、もう一人がその結果を要件に照らして
-レビューします。Claude Code、Codex、Antigravity、Grok Build、Hermes Agent、OpenCode のどれでも、
-どちらの役もこなせます。誰が誰の仕事をチェックするかは、ルーティングテーブルという一つのファイルで
-決まります。レビューは必ず別ベンダーのモデルが担当し、作者の会話を一切持たない新しいセッションで行います。
-指摘と修正は、エージェント同士で直接やり取りします。
-
-**寝ている間に、仕事が片づく。** 寝る前に仕掛けておけば、作業中のエージェントのサブスクリプションが
-残り少なくなったとき、まだ余力があるうちに引き継ぎメモを書き、選んだエージェントを起こして、
-続きを始めるべき正確なコミットごとタスクを渡します。どのベンダーが仕上げたかなんて、ビルドは
-気にしません。
-
-**「完了」には証拠がいる。** どのタスクにも成功条件のリストを書面で付けられ、ひとつひとつが実際の
-実行によって合格か不合格かで判定されます。エージェントが「終わった」と言っただけでは、完了とは
-みなしません。
-
-**出荷前にテスト済み。** リリースに含まれるスキルはすべて、クリーンなコピー上で自身のセルフテストに
-合格し、個人的なパスや消し忘れがないかスキャンされ、それを示すスタンプが付いています。不合格の
-スキルは公開されません。
-
-![仕組み：二人のエージェント、ひとつの共有ワークスペース、あなたが得る 3 つのもの](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/squad-how-it-works.png)
-
-**いますぐスターを。次に深夜 2 時、エージェントに置き去りにされたとき、ここを思い出したくなるはずです。**
 
 ## 現場の悲鳴と、その処方箋
 
@@ -236,7 +207,7 @@ curl -fsSL https://sno.ai/install | sh
 Sno Station のプログラムと、ログイン済みのレビュアーが必要です。プロンプトがまずこの依存関係を確認します。
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/sno-station-skills
+Install only the peer-review skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 Check its dependencies and tell me what is missing before installing anything else.
 ```
@@ -245,7 +216,7 @@ Check its dependencies and tell me what is missing before installing anything el
 Sno Station なしでも動きます。
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/sno-station-skills
+Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 ```
 
@@ -253,7 +224,7 @@ for this project, including its scripts and references.
 二人の間で決着をつけます。Sno Station の Reach プログラムが必要で、プロンプトがまずその有無を確認します。
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/sno-station-skills
+Install only the tag-team skill from https://github.com/sno-ai/agent-skills
 for this project. Check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
@@ -272,35 +243,24 @@ Hermes Agent、Cursor、OpenClaw です。先頭の六つが、レビューと�
 Claude Code:
 
 ```bash
-claude plugin marketplace add sno-ai/sno-station-skills
-claude plugin install sno-station@sno-ai
+claude plugin marketplace add sno-ai/agent-skills
+claude plugin install sno-agent-skills@sno-ai
 ```
 
 Codex:
 
 ```bash
-codex plugin marketplace add sno-ai/sno-station-skills
-codex plugin add sno-station@sno-ai
+codex plugin marketplace add sno-ai/agent-skills
+codex plugin add sno-agent-skills@sno-ai
 ```
 
-`sno-station` には全スキルが入っています。ほとんどのスキルが Sno Station のプログラムを呼び出すので、
+`sno-agent-skills` には全スキルが入っています。ほとんどのスキルが Sno Station のプログラムを呼び出すので、
 Sno Station も一緒に入れてください。Sno Station なしで動く 12 個のスキルだけが欲しい場合は、代わりに
-`sno-station-standalone@sno-ai` を入れてください。
+`sno-agent-skills-standalone@sno-ai` を入れてください。
 
-## スキル一覧
+## スキルの使い方
 
-39 のスキルを 30 のユニットにまとめて提供し、チームに欠かせない 6 つの仕事で分類しています。ユニットとは、
-ひとつのスキル、または一緒にインストールされる小さなスキルファミリーのことです。リンク付きの完全な
-索引は [skills/README.md](../../skills/README.md) にあります。
-
-| | カテゴリ | エージェントにできること |
-|---|---|---|
-| **J** | [レビューと監査](#j--レビューと監査) | 互いの仕事をチェックし、証明されるまで何ひとつ「完了」と呼ばない。 |
-| **M** | [ビルドと展開](#m--ビルドと展開) | どのマシンでも一発でセットアップし、何か壊れたらわかりやすく 1 行ずつ教えてくれる。 |
-| **S** | [連絡と引き継ぎ](#s--連絡と引き継ぎ) | 互いにメッセージを送り合い、誰かが止まるときは文脈ごと引き継ぐ。 |
-| **H** | [報告と見える化](#h--報告と見える化) | 何が終わり、何が見つかり、いくらかかったかを見せてくれる。 |
-| **T** | [委任と作業指示](#t--委任と作業指示) | 完了の定義を書面にして仕事を配り、ほかのエージェントを率いる。 |
-| **R** | [ふりかえりと改善](#r--ふりかえりと改善) | 自分のミスから学ぶ。変更はすべて、あなたの承認つき。 |
+[skills/README.md](../../skills/README.md)
 
 ### J · レビューと監査
 
@@ -684,25 +644,6 @@ Sno Station は不要です。タスクごとに適切なものは `codex-coder`
 チェックに落ちたスキルは公開されません。スタンプを書くのはリリースビルドで、手で書かれることはありません。
 スキルの本文はすべて英語ですが、あなたが何語で話しかけても、エージェントはその言語で指示に従います。
 
-## スキルと Sno Station の関係
-
-スキルは習慣。[Sno Station](https://github.com/sno-ai/sno-station) は、それを動かすワークステーションです。
-スキルが共有する記憶、引き継ぎの引き金を引くクォータ監視、エージェント同士のメッセージ、そして教訓を書く
-夜のジョブ。Sno Station を入れれば、ここのスキルはすべてついてきます。
-
-| やりたいこと | 行き先 |
-|---|---|
-| ワークステーション全体と、いまどのエージェントで何が動くか | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
-| ウィンドウもパソコンもまたいで、エージェント同士がメッセージをやり取り | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
-| 指定した時刻に始まる作業 | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
-| スキルが呼び出す `sno` コマンドのすべて | [コマンドリファレンス](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
-| 上の実話の裏付けとなる生の記録 | [エビデンスフォルダ](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
-| 質問したい、作ったものを見せたい | [Discussions](https://github.com/sno-ai/sno-station-skills/discussions) |
-| まずは小さな変更から貢献したい | [Good first issues](https://github.com/sno-ai/sno-station-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) と [CONTRIBUTING.md](../../CONTRIBUTING.md) |
-
-**そして、両方のリポジトリにスターを。** 私たちはこのスキルで Sno Station を作っています。自分たちの
-夜勤から学んだことは、リリースのたびにここへ届きます。
-
 ## スキル作者の方へ
 
 ### ディレクトリ構成
@@ -751,3 +692,17 @@ requires:
 ## ライセンス
 
 Apache-2.0。隅から隅まで、オープンソースです。詳細は [LICENSE](../../LICENSE) をご覧ください。
+
+## スキルと Sno Station の関係
+
+| やりたいこと | 行き先 |
+|---|---|
+| ワークステーション全体と、いまどのエージェントで何が動くか | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
+| ウィンドウもパソコンもまたいで、エージェント同士がメッセージをやり取り | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
+| 指定した時刻に始まる作業 | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
+| スキルが呼び出す `sno` コマンドのすべて | [コマンドリファレンス](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
+| 上の実話の裏付けとなる生の記録 | [エビデンスフォルダ](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
+| 質問したい、作ったものを見せたい | [Discussions](https://github.com/sno-ai/agent-skills/discussions) |
+| まずは小さな変更から貢献したい | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) と [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+
+[Sno Station](https://github.com/sno-ai/sno-station) では、ベンダーの異なるエージェントが記憶を共有し、メッセージを送り合い、互いの作業を引き継げます。

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository is the source of the Sno Station skills. Pull requests are welcome;
+This repository is the source of Sno Agent Skills. Pull requests are welcome;
 [CONTRIBUTING.md](CONTRIBUTING.md) says how we take them.
 
 - Install with `sno setup`, which puts each skill into every agent it finds on the machine.
@@ -25,5 +25,5 @@ This repository is the source of the Sno Station skills. Pull requests are welco
   `--skills-version`); install it on a fresh profile with `sno setup --skills-version <tag>`; merge the pull
   request; `promote <tag>`. Never create, edit or upload a GitHub release by hand.
 - Done means the latest release points at a `main` commit and its asset digest
-  (`gh api repos/sno-ai/sno-station-skills/releases/latest --jq '.assets[0].digest'`) equals
+  (`gh api repos/sno-ai/agent-skills/releases/latest --jq '.assets[0].digest'`) equals
   `sha256sum` of the downloaded `final-skills.tar.gz`.
