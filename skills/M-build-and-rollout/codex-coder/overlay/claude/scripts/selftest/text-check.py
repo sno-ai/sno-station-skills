@@ -14,10 +14,11 @@ RULES = {
     "one owner for the run": "A direct `codex exec` has one owner: this session.",
     "no plugin or MCP transport": "call `mcp__codex__codex` as part of this workflow",
     "unsupported destination is surfaced": "must be surfaced instead of silently routed to the nearest skill",
-    "coder role uses high effort by default": "uses the model from role `coder` with `high` effort",
-    "reviewer role uses low effort": "use the model from role `reviewer` with `low` effort",
-    "absent role omits the model flag": "an absent file, missing role, or empty value means omit `--model`",
-    "explicit effort wins": "An effort explicitly selected in the original request overrides either default.",
+    "dispatcher effort stays low": "effort: low",
+    "default coding role": "Use role `coder` unless the request selects the `reviewer` model",
+    "absent role omits the model flag": "omit `--model` if the result is empty",
+    "optional effort": "[-c model_reasoning_effort=<effort>]",
+    "explicit effort wins": "Use the requested effort or, if unspecified, `CODEX_EFFORT`",
 }
 
 text = " ".join(SKILL.read_text(encoding="utf-8").split())

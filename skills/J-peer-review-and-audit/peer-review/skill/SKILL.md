@@ -133,11 +133,19 @@ For code reviews, also read the bundled standards reference (`references/python-
 Read the relevant layers file (`references/code-layers.md` or `references/doc-layers.md`) first. The wrapper at `scripts/run-adversarial-review.sh` (next to this SKILL.md):
 
 - pipes the prompt + each target file's full contents through stdin — the reviewer never needs filesystem access, so no sandbox permission can block the read;
-- when the reviewer is Codex, runs `codex exec --skip-git-repo-check --sandbox read-only` at `high` effort (the reviewed text arrives on stdin and the prompt forbids tools, so nothing needs write or full access); `scripts/lib/sno-model.sh` reads role `reviewer` from `${XDG_CONFIG_HOME:-$HOME/.config}/sno/models.toml`. An absent file, missing role, or empty value means no model flag; the harness selects its current default. There is no model environment override or fallback name. To set a model, create the optional file with `[models]`, `reviewer = "model-name"` and `reviewer_claude = "model-name"`.
+- when the reviewer is Codex, runs `codex exec --skip-git-repo-check --sandbox read-only` with the reviewed text on stdin and tools forbidden by the prompt;
 - honors `FOCUS` (focus area), `REVIEW_KIND` (`code` default | `plan` for specs/plans/PRDs), `CODEX_EFFORT`, and the reliability knobs below as env overrides;
 - writes the structured review to a Markdown file under `REVIEW_ARCHIVE_DIR` (default `~/.local/state/codex-reviews/<date>/`, path printed on stderr; override with `REVIEW_OUTPUT_FILE=…`) — read that file instead of grepping stdout for large files, since codex echoes the full inlined prompt.
 
-`high` is the default effort for Codex review passes, including reviews before merging. Use a different `CODEX_EFFORT` only when the caller explicitly requests it.
+Leave effort to the reviewer. Set `CODEX_EFFORT` only for an explicit Codex effort request.
+
+A model from `--pick` wins. Otherwise `scripts/lib/sno-model.sh` reads `[models]` in
+`${XDG_CONFIG_HOME:-$HOME/.config}/sno/models.toml` for Codex (`reviewer`, or `coder` for coding)
+and Claude (`reviewer_claude`). A missing file, missing role or empty value leaves out
+`--model` so the agent chooses. For Codex, `"latest"` selects the `slug` with the lowest
+`priority` among models with `visibility == "list"` in `codex debug models`. On failure or
+no match, the script logs one line and omits `--model`. Other values pass through unchanged.
+For the newest Claude model in a tier, use the alias `"opus"` or `"sonnet"`.
 
 `REVIEW_CALLER` names the agent requesting the review: `claude-code`, `codex`, `agy`, `grok`, `hermes`, and `opencode`.
 When unset, the wrapper detects the Reach seat, the nearest known agent process, or session
@@ -161,8 +169,7 @@ watchdog for each attempt. If no other-vendor reviewer answers, it writes no rev
 records the failure, and exits 2 with `cross review was not possible: no reviewer on another vendor answered`.
 Exit 2 also covers an unreadable prompt or malformed `models.toml`.
 
-- Claude reviewer: `claude -p [--model <reviewer_claude>] --effort medium`, model from the pick or role `reviewer_claude` in the optional `models.toml` when the route has no tied model. It receives the file contents on stdin with tools disabled and writes its final text to the report file.
-- Codex reviewer: high effort, with the model from the pick or the optional `reviewer` role when the route has no tied model.
+- Claude reviewer: `claude -p [--model <reviewer_claude>]`. It receives the file contents on stdin with tools disabled and writes its final text to the report file.
 - Hermes reviewer: `hermes chat --query-file <prompt> --oneshot -Q --ignore-user-config --ignore-rules [-m <model> --provider <provider>]`. The printed `session_id` is used with `sno rotate-agent-answer-provider --agent hermes --session <id>` to confirm the actual answering vendor.
 - Antigravity reviewer: an `agy` candidate runs Antigravity in pick order. Set `REVIEW_REVIEWER=agy` to select only that reviewer. The transcript’s `PLANNER_RESPONSE.model` identifies the answering vendor. If `agy` is missing, the wrapper logs `reason=agy-not-installed` and tries the next candidate. Antigravity runs in plan mode from an empty folder, receives the review as a stream-json message on stdin, and marks the conversation with `[sno-oneshot]`.
 - Grok reviewer: select `REVIEW_REVIEWER=grok` or use a Grok candidate. The wrapper runs `grok --prompt-file <file> --output-format json --permission-mode plan --no-memory` in an empty folder with a temporary home holding a copy of `~/.grok/auth.json` and, if present, `config.toml`. It adds `--model` only when the candidate supplies one and checks the answering models in `.modelUsage`.
