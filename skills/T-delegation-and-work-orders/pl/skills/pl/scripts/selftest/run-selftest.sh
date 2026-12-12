@@ -337,4 +337,14 @@ for flag in --from --to; do
     fi
 done
 
+status=0
+HOME="$test_dir/home" bash "$callsign" title working Foo --journey \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+    ! cmp -s - "$test_dir/stderr" <<< 'callsign: --journey needs a value'; then
+    printf 'callsign.sh title working Foo --journey: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stderr" >&2
+    exit 1
+fi
+
 printf 'pl rule contract passed\n'

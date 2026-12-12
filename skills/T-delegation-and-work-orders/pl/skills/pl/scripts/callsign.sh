@@ -287,7 +287,7 @@ cmd_title() {
   local caller_journey="" _args=()
   while [ $# -gt 0 ]; do
     case "$1" in
-      --journey) caller_journey="$(sane "$2")"; shift 2 ;;
+      --journey) [ $# -ge 2 ] || { echo "callsign: --journey needs a value" >&2; exit 2; }; caller_journey="$(sane "$2")"; shift 2 ;;
       *) _args+=("$1"); shift ;;
     esac
   done
