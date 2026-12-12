@@ -168,7 +168,7 @@ Grok Build (`grok`), Hermes Agent und OpenCode.
 
 ```toml
 [agents.claude-code]
-model = "claude-opus-5-5"
+model = ["claude-opus-5-5", "claude-sonnet-5-5"]         # Das erste ist der Standard. Das nächste übernimmt, wenn sein Kontingent aufgebraucht ist.
 [agents.agy]
 model = "gemini-4-neon-high"                          # Antigravity kann auch Claude ausführen. Leg das Modell fest, das du willst.
 [agents.grok]
@@ -197,9 +197,14 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 - **Modelle, nicht nur Agenten.** Jeder Agent wird an das Modell gebunden, das du angibst.
   Antigravity und Hermes Agent können Modelle mehrerer Anbieter ausführen und machen erst mit,
   wenn du eines festlegst. OpenCode nutzt sein eigenes konfiguriertes Modell, wenn du keines
-  angibst.
-- **Keine Datei, keine Überraschung.** Ohne die Datei prüfen Codex und Claude Code einander mit
-  gleicher Gewichtung.
+  angibst. Gibst du einem Agenten eine Liste von Modellen, ist das erste sein Standard. Ist das
+  Kontingent dieses Modells aufgebraucht, kommt das nächste in der Liste zum Zug. Die kostenlosen
+  Modelle von OpenCode haben eine eigene Nutzungsgrenze; ist sie erreicht, übernimmt das nächste.
+- **Du schreibst die Datei nie von Hand.** `sno setup` legt aus den Agenten, die du installiert
+  hast und bei denen du angemeldet bist, eine Starttabelle an. `sno update` ergänzt neue Agenten,
+  ohne deine Zeilen anzufassen. Sag einem beliebigen Agenten in einfachen Worten, wie die Arbeit
+  aufgeteilt werden soll. Er ändert die Datei und zeigt dir sofort, wer jetzt zuerst drankommt,
+  wer übersprungen wird und warum.
 
 ## Gestern Abend hab ich meinen Agenten angeschnauzt. Er hat mitgeschrieben.
 

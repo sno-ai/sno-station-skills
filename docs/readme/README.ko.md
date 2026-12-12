@@ -156,7 +156,7 @@ Grok Build(`grok`), Hermes Agent, OpenCode까지 여섯입니다.
 
 ```toml
 [agents.claude-code]
-model = "claude-opus-5-5"
+model = ["claude-opus-5-5", "claude-sonnet-5-5"]         # 첫 번째가 기본이고, 다 쓰면 다음 모델이 이어받습니다
 [agents.agy]
 model = "gemini-4-neon-high"                          # Antigravity는 Claude도 실행할 수 있으니 원하는 모델을 지정합니다
 [agents.grok]
@@ -180,7 +180,11 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
   한 번만 거절합니다. 인수인계는 같은 벤더 안에서도 가능하므로 사용량이 바닥나도 일이 멈추지 않습니다.
 - **모델까지 지정합니다.** 각 에이전트를 여러분이 지정한 모델에 연결합니다. Antigravity와 Hermes Agent는
   여러 벤더의 모델을 실행할 수 있어 모델을 지정해야 참여합니다. OpenCode는 지정이 없으면 자체 설정을 따릅니다.
-- **파일이 없어도 그대로.** 파일이 없으면 Codex와 Claude Code가 같은 가중치로 서로의 작업을 검토합니다.
+  모델을 목록으로 주면 첫 번째가 기본이고, 그 모델의 사용량이 바닥나면 목록의 다음 모델을 씁니다.
+  OpenCode의 무료 모델에도 자체 사용 한도가 있어, 한도에 닿으면 다음 모델이 이어받습니다.
+- **손으로 쓸 일이 없습니다.** `sno setup`이 설치되어 있고 로그인된 에이전트로 시작용 표를 써 주고,
+  `sno update`는 여러분이 쓴 줄은 건드리지 않고 새 에이전트를 더합니다. 일을 어떻게 나눌지 아무 에이전트에게나
+  평소 말로 전하면, 파일을 고치고 이제 누가 먼저인지, 누가 빠지는지, 왜 그런지 바로 보여 줍니다.
 
 ## 어젯밤 에이전트한테 버럭했다. 녀석은 받아 적었다.
 

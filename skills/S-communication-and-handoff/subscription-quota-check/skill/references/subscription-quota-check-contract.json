@@ -8,7 +8,10 @@
     "--human",
     "--quiet",
     "--help",
-    "-h"
+    "-h",
+    "--pick",
+    "--from",
+    "--write-routing"
   ],
   "verdict_exits": {
     "go": 0,
