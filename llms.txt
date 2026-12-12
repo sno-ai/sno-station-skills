@@ -1,6 +1,6 @@
 # Sno Station Skills
 
-> 39 open-source agent skills, shipped as 30 units, that make the AI coding agents a developer already
+> 40 open-source agent skills, shipped as 31 units, that make the AI coding agents a developer already
 > runs (Claude Code and Codex first) work as one team: review by a different agent in a fresh session,
 > handover to another agent before a usage limit stops the work, work orders whose success checks are
 > proven by a real run, a one-page brief when the person comes back, and a nightly run that proposes
@@ -42,7 +42,7 @@ Review and takeover select from `claude-code`, `codex`, `agy`, `grok`, `hermes`,
 - M Build & Rollout — codex-coder, python-coder, rust-coder, shellscript-coder, ts-coder, sno-cli, medic
 - S Communication & Handoff — reach, tag-team, handoff, rotate-agent, heartbeat, join-talk, subscription-quota-check
 - H Reporting & Visibility — away-brief, catch-report, agentic-time-estimate
-- T Delegation & Work Orders — charter, deliver, pl (project lead family), cos (chief of staff family)
+- T Delegation & Work Orders — charter, deliver, pl (project lead family), cos (chief of staff family), think-deeper
 - R Retrospective & Improvement — rem-reflect (Self Learning)
 
 ## Related
