@@ -1,6 +1,6 @@
-# Sno Station Skills (standalone)
+# Sno Agent Skills (standalone)
 
-Twelve skills from [Sno Station Skills](https://github.com/sno-ai/sno-station-skills) that work on their
+Twelve skills from [Sno Agent Skills](https://github.com/sno-ai/agent-skills) that work on their
 own: no Sno Station programs, no hooks, and no account.
 
 - **less-is-more**: write the least code that works, and cut what an agent over-built.
@@ -20,7 +20,7 @@ there, the same way Claude already does when you ask. `first-principles-review` 
 scripts that extract and check its report. Each skill also ships a self-test under `scripts/selftest/`.
 Nothing in this plugin sends data anywhere, calls a remote service, or installs packages.
 
-The full set of 39 skills, most of which work with Sno Station, is in the
-[`sno-station` plugin](https://github.com/sno-ai/sno-station-skills#install-as-a-plugin).
+The full set of skills, most of which work with Sno Station, is in the
+[`sno-agent-skills` plugin](https://github.com/sno-ai/agent-skills#install-as-a-plugin).
 
 Licensed under the Apache License, Version 2.0.

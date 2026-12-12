@@ -1,38 +1,46 @@
-# Sno: 머리 좋은 에이전트에게 시니어의 습관을. 내일은 오늘보다 낫게.
+# Sno Agent Skills — Claude Code, Codex, Antigravity, Grok Build, OpenCode, Hermes Agent용
+
+Sno Agent Skills를 쓰면 Claude Code, Codex, Antigravity, Grok Build, OpenCode, Hermes Agent가 코드를 검토하고 변경 사항을 단순화하고 다른 에이전트에게 작업을 넘길 수 있습니다.
 
 **Read in other languages:** [English](../../README.md) · [中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Русский](README.ru.md) · **한국어** · [日本語](README.ja.md) · [繁體中文](README.zh-TW.md)
 
-![Sno Station — 에이전트 집합. 머리는 하나보다 둘, 아침이면 한층 더 똑똑하게.](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/hero-banner.png)
+Sno Station을 설치하지 않고도 원하는 스킬을 고를 수 있습니다.
 
-**AI 에이전트는 머리 좋은 신입입니다. 문제는 사수가 없다는 것. 이 스킬들은 그 신입에게, 출시를 여러 번 겪어 본 팀의 일 습관을 심어 줍니다.** 만드는 에이전트와 리뷰하는 에이전트가 따로 있습니다. 사용량 한도가 바닥나기 전에 인수인계서를 쓰고, 다른 에이전트가 정확히 그 커밋에서 이어받습니다. 실제로 돌려 본 증거 없이는 누구도 "다 했어요"라고 말할 수 없습니다. 그리고 매일 밤 하루를 돌아보고 새 규칙을 제안합니다. 채택할지는 여러분이 정합니다.
+```bash
+npx skills add sno-ai/agent-skills
+```
 
-**Claude Code, Codex, Antigravity, Grok Build, OpenCode, Hermes Agent**에서 돌아가고, Cursor와 OpenClaw도 됩니다. 에이전트가 실행할 수 있는 스킬은 온전히, 실행할 수 없는 스킬은 기능을 줄인 형태로 설치됩니다.
+하나만 설치하려면 `<name>`을 `less-is-more` 같은 스킬 이름으로 바꾸세요.
 
-모든 스킬은 그냥 텍스트입니다. 읽고, 복사하고, 고쳐 쓰면 됩니다. [Sno Station](https://github.com/sno-ai/sno-station)이 여러분이 이미 쓰는 에이전트에 깔아 주는 스킬이 바로 이것이고, 저희가 Sno Station을 만들면서 매일 쓰는 스킬도 바로 이것입니다.
+```bash
+npx skills add sno-ai/agent-skills --skill <name>
+```
 
-[![GitHub 스타](https://img.shields.io/github/stars/sno-ai/sno-station-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/stargazers)
-[![최신 릴리스](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
+일부 스킬은 실행할 때 Sno Station 프로그램이 필요합니다. 프로그램까지 모두 설치하려면 에이전트에게 `install sno.ai from GitHub`라고 말하세요.
+
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 다른 회사의 AI가 새 세션에서 변경 사항을 검토합니다.
+- [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — 문제를 푸는 데 필요한 코드만 남기고 불필요한 복잡성을 걷어 냅니다.
+- [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — 사용 한도에 도달하기 전에 다른 에이전트에게 작업과 이어서 진행할 커밋을 넘깁니다.
+- [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — 요청의 전제를 확인하고 더 구체적인 요청문을 제안한 뒤 승인을 기다립니다.
+
+## 스킬 목록
+
+| 분류 | 스킬 |
+|---|---|
+| [리뷰와 감사](#j--리뷰와-감사) | `agentic-walkthrough`, `cross-vendor-security-audit`, `e2e-red-triage`, `first-principles-review`, `less-is-more`, `owner-intent-audit`, `peer-review`, `test-writer` |
+| [빌드와 배포](#m--빌드와-배포) | `e2e-environment-preflight`, `codex-coder`, `medic`, `python-coder`, `rust-coder`, `shellscript-coder`, `sno-cli`, `ts-coder` |
+| [소통과 인수인계](#s--소통과-인수인계) | `handoff`, `heartbeat`, `join-talk`, `reach`, `rotate-agent`, `subscription-quota-check`, `tag-team` |
+| [보고와 가시성](#h--보고와-가시성) | `agentic-time-estimate`, `away-brief`, `catch-report` |
+| [위임과 작업 지시](#t--위임과-작업-지시) | `charter`, `cos`, `cos-review`, `cos-watch`, `deliver`, `pl`, `pl-audit`, `pl-dispatch`, `pl-env`, `pl-watch`, `think-deeper` |
+| [회고와 개선](#r--회고와-개선) | `rem-reflect`, `cos-evolve`, `pl-analyze` |
+
+[스킬 목록](#스킬-목록) · [설치](#설치) · [저희 머신에서 실제로 있었던 일](#나는-잤다-에이전트들은-교대했다) · [뭐가 달라지나](#뭐가-달라지나) · [그 짜증, 이렇게 끝냅니다](#그-짜증-이렇게-끝냅니다) · [믿고 쓰게 만든 방식](#믿고-쓰게-만든-방식) · [스킬 만드는 분들께](#스킬-만드는-분들께) · [라이선스](#라이선스) · [이 스킬과 Sno Station](#이-스킬과-sno-station)
+
+[![GitHub 스타](https://img.shields.io/github/stars/sno-ai/agent-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/stargazers)
+[![최신 릴리스](https://img.shields.io/github/v/release/sno-ai/agent-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/releases/latest)
 [![라이선스 Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](../../LICENSE)
 ![릴리스마다 자체 테스트 통과](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
 ![지원 에이전트 Claude Code, Codex, Antigravity, Grok, OpenCode, Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
-
-스킬을 전부 받으려면 에이전트에게 이렇게 말하세요.
-
-```text
-install sno.ai from GitHub
-```
-
-에이전트가 Sno Station을 설치하고, 컴퓨터에서 찾은 지원 에이전트마다 모든 스킬과 스킬이 호출하는 프로그램까지 세팅합니다. 그다음 하나 써 보세요.
-
-```text
-peer-review this
-```
-
-다른 에이전트가 대화를 한 줄도 본 적 없는 새 세션에서 여러분의 변경을 읽고, 실제로 쓰면 어디가 깨지는지 알려 줍니다. [스킬 하나만, 혹은 플러그인으로 받고 싶다면?](#설치)
-
-**처음 오셨나요?** 이 스킬들은 그림의 절반입니다. 나머지 절반은 스킬이 돌아가는 워크스테이션, [Sno Station](https://github.com/sno-ai/sno-station)입니다. 에이전트끼리 [메시지를 주고받고](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md), [정한 시각에 일이 시작되고](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md), 모두가 하나의 메모리를 같이 씁니다.
-
-[뭐가 달라지나](#뭐가-달라지나) · [왜 이 스킬인가](#왜-이-스킬인가) · [그 짜증, 이렇게 끝냅니다](#그-짜증-이렇게-끝냅니다) · [저희 머신에서 실제로 있었던 일](#나는-잤다-에이전트들은-교대했다) · [설치](#설치) · [스킬 목록](#스킬-목록) · [믿고 쓰게 만든 방식](#믿고-쓰게-만든-방식) · [이 스킬과 Sno Station](#이-스킬과-sno-station) · [스킬 만드는 분들께](#스킬-만드는-분들께) · [라이선스](#라이선스)
 
 ## 뭐가 달라지나
 
@@ -57,42 +65,6 @@ peer-review this
 6. **매일 밤, 팀이 회고한다.** 야간 루프가 그날 모든 에이전트의 세션을 읽고, 되풀이되는
    실수를 찾아 교훈과 스킬 수정을 제안합니다. 아침에 마음에 드는 것만
    `sno rem-reflect accept <id>`로 받아들이세요. 그 accept 없이는 아무것도 바뀌지 않습니다.
-
-## 왜 이 스킬인가
-
-AI 에이전트 하나는 사수 없는 똑똑한 신입입니다. 자기 코드를 자기가 리뷰하니, 자기 눈에 안
-보이는 건 끝까지 못 봅니다. 새벽 3시, 빌드가 절반쯤 왔을 때 사용량이 떨어지면 그대로 멈춥니다.
-테스트가 초록불이면 "다 했습니다"라고 하는데, 정작 아무 일도 일어나지 않았습니다. 시키지도 않은
-장치를 세 겹씩 쌓아 올립니다. 그리고 내일도 오늘과 똑같은 실수를 합니다. 아무도 알려 주지
-않았으니까요.
-
-**Sno Station Skills는 모델이 아니라 팀을 고칩니다.** 이 스킬들은
-[Sno Station](https://github.com/sno-ai/sno-station)이 여러분이 이미 쓰는 에이전트에 깔아
-주는 것들입니다. 잘 굴러가는 개발팀이라면 다 가진 습관을 에이전트에게 붙여 줍니다. 다른
-벤더의 두 번째 눈, 누가 자리를 비울 때의 깔끔한 인수인계, 완료 기준을 글로 적어 일을 나눠 주는
-리드, 돌아왔을 때 받는 한 페이지 브리핑, 그리고 이번 주 실수를 다음 주 규칙으로 바꾸는 매일 밤의
-회고.
-
-**에이전트 둘, 역할은 따로.** 한 에이전트는 일을 하고, 다른 에이전트는 그 결과를 여러분의
-요구사항에 비춰 검토합니다. Claude Code, Codex, Antigravity, Grok Build, Hermes Agent, OpenCode
-모두 어느 역할이든 맡을 수 있습니다. 누가 누구의 작업을 검토할지는 라우팅 테이블 파일 하나가
-정합니다. 리뷰는 언제나 다른 벤더의 모델이 작성자의 대화가 하나도 없는 새 세션에서 맡습니다.
-지적과 수정은 에이전트끼리 주고받습니다.
-
-**자는 동안 끝나는 일.** 자기 전에 걸어 두면, 작업 중인 에이전트의 구독 사용량이 바닥을 보일 때
-아직 여력이 있을 때 인수인계서를 쓰고, 선택한 에이전트를 깨워, 이어서 할 정확한 커밋과
-함께 일을 넘깁니다. 빌드 입장에선 누가 마무리했든 상관없습니다.
-
-**"다 했다"는 증명된 것만.** 모든 작업에 성공 기준 목록을 글로 붙일 수 있고, 기준마다 실제
-실행으로 통과/실패가 갈립니다. 에이전트가 다 했다고 말했다는 이유로 끝난 일은 없습니다.
-
-**내보내기 전에 테스트합니다.** 릴리스에 들어가는 스킬은 모두 깨끗한 사본에서 자체 테스트를
-통과했고, 개인 경로나 찌꺼기가 남지 않았는지 검사받았으며, 그 사실을 적은 도장을 달고 나갑니다.
-떨어진 스킬은 공개되지 않습니다.
-
-![작동 방식: 에이전트 둘, 공유 작업 공간 하나, 여러분이 얻는 세 가지](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/squad-how-it-works.png)
-
-**지금 스타를 눌러 두세요. 새벽 2시에 에이전트가 멈춰 섰을 때, 이게 어디 있었는지 찾게 될 겁니다.**
 
 ## 그 짜증, 이렇게 끝냅니다
 
@@ -235,7 +207,7 @@ curl -fsSL https://sno.ai/install | sh
 프로그램과 로그인된 리뷰어가 필요합니다. 프롬프트가 이 의존성부터 확인합니다.
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/sno-station-skills
+Install only the peer-review skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 Check its dependencies and tell me what is missing before installing anything else.
 ```
@@ -244,7 +216,7 @@ Check its dependencies and tell me what is missing before installing anything el
 없이도 돌아갑니다.
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/sno-station-skills
+Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 ```
 
@@ -252,7 +224,7 @@ for this project, including its scripts and references.
 둘이 알아서 정리합니다. Sno Station의 Reach 프로그램이 필요합니다. 프롬프트가 그것부터 확인합니다.
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/sno-station-skills
+Install only the tag-team skill from https://github.com/sno-ai/agent-skills
 for this project. Check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
@@ -271,35 +243,24 @@ Hermes Agent, Cursor, OpenClaw입니다. 앞의 여섯은 누가 리뷰하고 �
 Claude Code:
 
 ```bash
-claude plugin marketplace add sno-ai/sno-station-skills
-claude plugin install sno-station@sno-ai
+claude plugin marketplace add sno-ai/agent-skills
+claude plugin install sno-agent-skills@sno-ai
 ```
 
 Codex:
 
 ```bash
-codex plugin marketplace add sno-ai/sno-station-skills
-codex plugin add sno-station@sno-ai
+codex plugin marketplace add sno-ai/agent-skills
+codex plugin add sno-agent-skills@sno-ai
 ```
 
-`sno-station`에는 모든 스킬이 들어 있습니다. 대부분 Sno Station 프로그램을 호출하니 Sno Station도
+`sno-agent-skills`에는 모든 스킬이 들어 있습니다. 대부분 Sno Station 프로그램을 호출하니 Sno Station도
 같이 설치하세요. Sno Station 없이 돌아가는 스킬 12개만 원한다면 대신
-`sno-station-standalone@sno-ai`를 설치하세요.
+`sno-agent-skills-standalone@sno-ai`를 설치하세요.
 
-## 스킬 목록
+## 스킬 사용법
 
-스킬 39개, 배포 단위로는 30개. 팀이라면 할 줄 알아야 하는 여섯 가지 일로 나눠 두었습니다. 배포
-단위 하나는 스킬 하나이거나, 같이 설치되는 작은 스킬 묶음입니다. 링크가 달린 전체 목록은
-[skills/README.md](../../skills/README.md)에 있습니다.
-
-| | 분류 | 에이전트가 할 수 있게 되는 것 |
-|---|---|---|
-| **J** | [리뷰와 감사](#j--리뷰와-감사) | 서로의 작업을 검토하고, 증명되기 전엔 무엇도 끝났다고 하지 않습니다. |
-| **M** | [빌드와 배포](#m--빌드와-배포) | 어떤 머신에서든 한 번에 세팅하고, 뭔가 고장 나면 쉬운 말로 한 줄씩 알려 줍니다. |
-| **S** | [소통과 인수인계](#s--소통과-인수인계) | 서로 메시지를 보내고, 누가 멈춰야 하면 맥락 그대로 넘겨받습니다. |
-| **H** | [보고와 가시성](#h--보고와-가시성) | 무엇이 끝났고, 무엇이 잡혔고, 얼마가 들었는지 보여 줍니다. |
-| **T** | [위임과 작업 지시](#t--위임과-작업-지시) | 완료 기준을 글로 적어 일을 나눠 주고, 다른 에이전트를 이끕니다. |
-| **R** | [회고와 개선](#r--회고와-개선) | 자기 실수에서 배웁니다. 모든 변경은 여러분이 승인합니다. |
+[skills/README.md](../../skills/README.md)
 
 ### J · 리뷰와 감사
 
@@ -677,25 +638,6 @@ tmux가 필요합니다.
 검사 하나라도 떨어진 스킬은 공개되지 않습니다. 도장은 손이 아니라 릴리스 빌드가 씁니다. 스킬
 텍스트는 전부 영어지만, 에이전트는 여러분이 말을 거는 언어가 무엇이든 그대로 따릅니다.
 
-## 이 스킬과 Sno Station
-
-스킬은 습관입니다. [Sno Station](https://github.com/sno-ai/sno-station)은 그 습관을 돌리는
-워크스테이션입니다. 스킬들이 같이 쓰는 메모리, 인수인계를 터뜨리는 사용량 감시, 에이전트 사이의
-메시지, 교훈을 써 내는 야간 실행. Sno Station을 설치하면 여기 있는 스킬도 전부 같이 들어옵니다.
-
-| 원하는 것 | 가는 곳 |
-|---|---|
-| 워크스테이션 전체, 그리고 지금 어느 에이전트에서 무엇이 돌아가는지 | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
-| 창과 컴퓨터를 넘나들며 메시지를 주고받는 에이전트 | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
-| 여러분이 정한 시각에 시작되는 일 | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
-| 스킬이 호출하는 모든 `sno` 명령 | [명령 레퍼런스](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
-| 위 이야기들 뒤의 원본 기록 | [증거 폴더](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
-| 질문하거나, 만든 걸 자랑하고 싶을 때 | [Discussions](https://github.com/sno-ai/sno-station-skills/discussions) |
-| 처음 해 볼 만한 작은 기여 | [Good first issues](https://github.com/sno-ai/sno-station-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)와 [CONTRIBUTING.md](../../CONTRIBUTING.md) |
-
-**그리고 두 저장소 모두에 스타를.** 저희는 이 스킬로 Sno Station을 만듭니다. 저희의 야간 근무에서
-배운 것이 릴리스마다 여기에 실립니다.
-
 ## 스킬 만드는 분들께
 
 ### 디렉터리 구조
@@ -743,3 +685,17 @@ requires:
 ## 라이선스
 
 Apache-2.0. 처음부터 끝까지 오픈소스입니다. [LICENSE](../../LICENSE)를 보세요.
+
+## 이 스킬과 Sno Station
+
+| 원하는 것 | 가는 곳 |
+|---|---|
+| 워크스테이션 전체, 그리고 지금 어느 에이전트에서 무엇이 돌아가는지 | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
+| 창과 컴퓨터를 넘나들며 메시지를 주고받는 에이전트 | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
+| 여러분이 정한 시각에 시작되는 일 | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
+| 스킬이 호출하는 모든 `sno` 명령 | [명령 레퍼런스](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
+| 위 이야기들 뒤의 원본 기록 | [증거 폴더](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
+| 질문하거나, 만든 걸 자랑하고 싶을 때 | [Discussions](https://github.com/sno-ai/agent-skills/discussions) |
+| 처음 해 볼 만한 작은 기여 | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)와 [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+
+[Sno Station](https://github.com/sno-ai/sno-station)에서는 서로 다른 회사의 에이전트들이 기억을 공유하고 메시지를 주고받으며 서로의 작업을 이어 갈 수 있습니다.

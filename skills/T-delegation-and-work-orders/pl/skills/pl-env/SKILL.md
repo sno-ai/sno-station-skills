@@ -1,6 +1,8 @@
 ---
 name: pl-env
 description: "PL role sub-skill — environment doctoring. Loaded ONLY by the pl core via its routing table; NEVER auto-load from context, never invoke directly."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:

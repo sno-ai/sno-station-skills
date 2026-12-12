@@ -1,6 +1,8 @@
 ---
 name: cos-watch
 description: "Supervise active PLs, including wake cadence, liveness, recovery, large-run launches, and cross-journey order. Loaded ONLY by the cos core via its routing table; NEVER auto-load from context or invoke directly."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:

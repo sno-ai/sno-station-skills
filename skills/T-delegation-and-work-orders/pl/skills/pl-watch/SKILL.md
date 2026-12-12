@@ -1,6 +1,8 @@
 ---
 name: pl-watch
 description: "PL (Project Lead) role sub-skill for supervising in-flight executors. Loaded ONLY through the pl core routing table; NEVER auto-load from context, never invoke directly."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:

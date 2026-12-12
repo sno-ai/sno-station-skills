@@ -1,6 +1,6 @@
-# Sno Station Skills
+# Sno Agent Skills
 
-> 39 open-source agent skills, shipped as 30 units, that make the AI coding agents a developer already
+> Open-source agent skills that make the AI coding agents a developer already
 > runs (Claude Code and Codex first) work as one team: review by a different agent in a fresh session,
 > handover to another agent before a usage limit stops the work, work orders whose success checks are
 > proven by a real run, a one-page brief when the person comes back, and a nightly run that proposes
@@ -22,10 +22,11 @@ Review and takeover select from `claude-code`, `codex`, `agy`, `grok`, `hermes`,
 
 ## Install
 
+- Install skills with `npx skills add sno-ai/agent-skills` or choose one with `npx skills add sno-ai/agent-skills --skill <name>`.
 - All skills: tell an agent "install sno.ai from GitHub", or run `curl -fsSL https://sno.ai/install | sh`, then `sno setup`
-- Claude Code plugin: `claude plugin marketplace add sno-ai/sno-station-skills`, then `claude plugin install sno-station@sno-ai`
-- Codex plugin: `codex plugin marketplace add sno-ai/sno-station-skills`, then `codex plugin add sno-station@sno-ai`
-- Only the skills that run without Sno Station: the `sno-station-standalone@sno-ai` plugin
+- Claude Code plugin: `claude plugin marketplace add sno-ai/agent-skills`, then `claude plugin install sno-agent-skills@sno-ai`
+- Codex plugin: `codex plugin marketplace add sno-ai/agent-skills`, then `codex plugin add sno-agent-skills@sno-ai`
+- Only the skills that run without Sno Station: the `sno-agent-skills-standalone@sno-ai` plugin
 
 ## Directory map
 
@@ -42,7 +43,7 @@ Review and takeover select from `claude-code`, `codex`, `agy`, `grok`, `hermes`,
 - M Build & Rollout — codex-coder, python-coder, rust-coder, shellscript-coder, ts-coder, sno-cli, medic
 - S Communication & Handoff — reach, tag-team, handoff, rotate-agent, heartbeat, join-talk, subscription-quota-check
 - H Reporting & Visibility — away-brief, catch-report, agentic-time-estimate
-- T Delegation & Work Orders — charter, deliver, pl (project lead family), cos (chief of staff family)
+- T Delegation & Work Orders — charter, deliver, think-deeper, pl (project lead family), cos (chief of staff family)
 - R Retrospective & Improvement — rem-reflect (Self Learning)
 
 ## Related

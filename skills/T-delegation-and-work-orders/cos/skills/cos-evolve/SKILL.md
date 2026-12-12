@@ -1,6 +1,8 @@
 ---
 name: cos-evolve
 description: "Turn repeated management failures into enforced COS or PL rules. Load ONLY after the owner has explicitly activated the cos role for this session and the COS core routes here. Never invoke directly."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:

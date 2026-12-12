@@ -1,16 +1,16 @@
 {
   "name": "sno-ai",
   "owner": {
-    "name": "Sno Station Skills contributors"
+    "name": "Sno Agent Skills contributors"
   },
   "metadata": {
-    "description": "Sno Station skills for coding agents."
+    "description": "Sno Agent Skills for coding agents."
   },
   "strict": false,
   "plugins": [
     {
-      "name": "sno-station",
-      "description": "Every Sno Station skill. Most need the Sno Station programs that `sno setup` installs.",
+      "name": "sno-agent-skills",
+      "description": "All Sno Agent Skills. Most need the Sno Station programs that `sno setup` installs.",
       "source": "./",
       "strict": false,
       "skills": [
@@ -57,9 +57,9 @@
       ]
     },
     {
-      "name": "sno-station-standalone",
-      "description": "Sno Station skills that run without Sno Station programs and without hooks.",
-      "source": "./plugins/sno-station-standalone",
+      "name": "sno-agent-skills-standalone",
+      "description": "Sno Agent Skills that run without Sno Station programs and without hooks.",
+      "source": "./plugins/sno-agent-skills-standalone",
       "skills": [
         "./skills/agentic-walkthrough",
         "./skills/e2e-environment-preflight",

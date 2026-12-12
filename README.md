@@ -1,38 +1,46 @@
-# Sno: Smart agents. Senior habits. Better every day.
+# Sno Agent Skills for Claude Code, Codex, Antigravity, Grok Build, OpenCode and Hermes Agent
+
+Sno Agent Skills give Claude Code, Codex, Antigravity, Grok Build, OpenCode and Hermes Agent instructions for reviewing code, simplifying changes and handing work to another agent.
 
 **Read in other languages:** **English** · [中文](docs/readme/README.zh-CN.md) · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Русский](docs/readme/README.ru.md) · [한국어](docs/readme/README.ko.md) · [日本語](docs/readme/README.ja.md) · [繁體中文](docs/readme/README.zh-TW.md)
 
-![Sno Station — Agents, assemble. Two heads are better than one, and smarter by morning.](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/hero-banner.png)
+Choose skills without installing Sno Station.
 
-**Your AI agents are brilliant new hires with no colleagues. These skills give them the habits of a team that has shipped before.** One agent builds and a different one reviews. Before one runs out of quota, it writes a handover and another picks up from the exact commit. Nobody gets to say "done" without a real run to prove it. And every night they look back at the day, and propose new rules for you to approve.
+```bash
+npx skills add sno-ai/agent-skills
+```
 
-Works with **Claude Code, Codex, Antigravity, Grok Build, OpenCode and Hermes Agent**, and Cursor and OpenClaw too. Each skill installs fully where the agent can run it, in a reduced form where it cannot.
+To install just one, replace `<name>` with a skill name like `less-is-more`.
 
-Every skill is plain text you can read, copy and change. These are the skills [Sno Station](https://github.com/sno-ai/sno-station) installs into the agents you already run, and the ones we use every day to build it.
+```bash
+npx skills add sno-ai/agent-skills --skill <name>
+```
 
-[![GitHub stars](https://img.shields.io/github/stars/sno-ai/sno-station-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/stargazers)
-[![latest release](https://img.shields.io/github/v/release/sno-ai/sno-station-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/sno-station-skills/releases/latest)
+Some skills need Sno Station programs to run. For all skills and their programs, tell your agent `install sno.ai from GitHub`.
+
+- [`peer-review`](skills/J-peer-review-and-audit/peer-review/) — An AI from another vendor reviews your change in a fresh session.
+- [`less-is-more`](skills/J-peer-review-and-audit/less-is-more/) — Keep the code that solves the problem and cut unnecessary complexity.
+- [`rotate-agent`](skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](skills/S-communication-and-handoff/handoff/) — Pass the task and the exact commit to another agent before a usage limit stops the work.
+- [`think-deeper`](skills/T-delegation-and-work-orders/think-deeper/) — Check the assumptions behind your request and propose a more precise version for your approval.
+
+## The skills
+
+| Category | Skills |
+|---|---|
+| [Peer Review & Audit](#j--peer-review--audit) | `agentic-walkthrough`, `cross-vendor-security-audit`, `e2e-red-triage`, `first-principles-review`, `less-is-more`, `owner-intent-audit`, `peer-review`, `test-writer` |
+| [Build & Rollout](#m--build--rollout) | `e2e-environment-preflight`, `codex-coder`, `medic`, `python-coder`, `rust-coder`, `shellscript-coder`, `sno-cli`, `ts-coder` |
+| [Communication & Handoff](#s--communication--handoff) | `handoff`, `heartbeat`, `join-talk`, `reach`, `rotate-agent`, `subscription-quota-check`, `tag-team` |
+| [Reporting & Visibility](#h--reporting--visibility) | `agentic-time-estimate`, `away-brief`, `catch-report` |
+| [Delegation & Work Orders](#t--delegation--work-orders) | `charter`, `cos`, `cos-review`, `cos-watch`, `deliver`, `pl`, `pl-audit`, `pl-dispatch`, `pl-env`, `pl-watch`, `think-deeper` |
+| [Retrospective & Improvement](#r--retrospective--improvement) | `rem-reflect`, `cos-evolve`, `pl-analyze` |
+
+[The skills](#the-skills) · [Install](#install) · [Stories from our own machine](#i-went-to-bed-they-changed-shifts) · [What changes for you](#what-changes-for-you) · [The pain, and what fixes it](#the-pain-and-what-fixes-it) · [Built to be trusted](#built-to-be-trusted) · [For skill authors](#for-skill-authors) · [License](#license) · [These skills and Sno Station](#these-skills-and-sno-station)
+
+[![GitHub stars](https://img.shields.io/github/stars/sno-ai/agent-skills?label=stars&color=eab308&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/stargazers)
+[![latest release](https://img.shields.io/github/v/release/sno-ai/agent-skills?label=release&color=2dd4bf&labelColor=3b3b3b)](https://github.com/sno-ai/agent-skills/releases/latest)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-97ca00.svg?labelColor=3b3b3b)](LICENSE)
 ![self-tested before every release](https://img.shields.io/badge/every%20release-self--tested-3b82f6.svg?labelColor=3b3b3b)
 ![agents Claude Code, Codex, Antigravity, Grok, OpenCode, Hermes](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20%C2%B7%20OpenCode%20%C2%B7%20Hermes-f0a04b.svg?labelColor=3b3b3b)
-
-To get every skill, tell your agent:
-
-```text
-install sno.ai from GitHub
-```
-
-Your agent installs Sno Station and sets up every skill, plus the programs they call, for the supported agents it finds on your computer. Then try one:
-
-```text
-peer-review this
-```
-
-A different agent reads your change in a fresh session that never saw the conversation, and reports what would break in real use. [Want only one skill, or a plugin?](#install)
-
-**New here?** These skills are half of the picture. The other half is [Sno Station](https://github.com/sno-ai/sno-station), the workstation they run on: agents that [message each other](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md), [work that starts at a set time](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md), and one memory they all share.
-
-[What changes for you](#what-changes-for-you) · [Why these skills](#why-these-skills) · [The pain, and what fixes it](#the-pain-and-what-fixes-it) · [Stories from our own machine](#i-went-to-bed-they-changed-shifts) · [Install](#install) · [The skills](#the-skills) · [Built to be trusted](#built-to-be-trusted) · [These skills and Sno Station](#these-skills-and-sno-station) · [For skill authors](#for-skill-authors) · [License](#license)
 
 ## What changes for you
 
@@ -58,42 +66,6 @@ You keep working exactly as before, in whichever agent you like. Then:
    agents, finds the mistakes that repeat, and proposes lessons and skill changes. In the
    morning you accept the ones you like with `sno rem-reflect accept <id>`. Nothing changes
    without that accept.
-
-## Why these skills
-
-One AI agent is a brilliant new hire with no colleagues. It reviews its own work, so it misses
-what it cannot see. It stops dead when its quota runs out, at 3 a.m., halfway through your
-build. It says "done" when the tests are green and nothing actually happened. It builds three
-layers of machinery you never asked for. And tomorrow it makes the same mistake it made today,
-because nobody told it otherwise.
-
-**Sno Station Skills fixes the team, not the model.** These are the skills
-[Sno Station](https://github.com/sno-ai/sno-station) installs into the agents you already
-run. They give your agents the habits every good engineering team has: a second pair
-of eyes from a different vendor, a clean handover when someone has to leave, a lead who hands
-out work with a written definition of done, a one-page brief when you come back, and a
-retrospective every night that turns this week's mistakes into next week's rules.
-
-**Two agents, different roles.** One agent carries out your task. The other reviews the result
-against your requirements. Claude Code, Codex, Antigravity, Grok Build, Hermes Agent or OpenCode can take
-either role, and one file, the routing table, says who checks whose work. The review always runs on a model
-from another vendor, in a fresh session with none of the author's conversation.
-The agents exchange findings and corrections between themselves.
-
-**Work that finishes while you sleep.** Arm it before bed, and when the working agent's
-subscription runs low it writes a handover brief while it still can, wakes an agent selected by the
-routing table, and hands the task over with the exact commit to continue from. Your build does not care which vendor finished it.
-
-**"Done" means proven.** Every task can carry a written list of success checks, each one
-answered pass or fail by a real run. Nothing counts as done because an agent said so.
-
-**Tested before it ships.** Every skill in a release passed its own self-tests on a clean copy,
-was scanned for personal paths and leftovers, and carries a stamp that says so. A skill that
-fails is not published.
-
-![How it works: two agents, one shared workspace, three things you get](https://raw.githubusercontent.com/sno-ai/sno-station/main/docs/images/squad-how-it-works.png)
-
-**Star it now. The next time an agent stalls on you at 2 a.m., you will want to know where this was.**
 
 ## The pain, and what fixes it
 
@@ -236,7 +208,7 @@ Your agent finds and installs the skill; you do not need to download or copy fil
 It needs Sno Station programs and a logged-in reviewer. The prompt checks those dependencies first.
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/sno-station-skills
+Install only the peer-review skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 Check its dependencies and tell me what is missing before installing anything else.
 ```
@@ -245,7 +217,7 @@ Check its dependencies and tell me what is missing before installing anything el
 It can run without Sno Station.
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/sno-station-skills
+Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
 for this project, including its scripts and references.
 ```
 
@@ -253,7 +225,7 @@ for this project, including its scripts and references.
 findings between themselves. It needs Sno Station's Reach program. The prompt checks for it first.
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/sno-station-skills
+Install only the tag-team skill from https://github.com/sno-ai/agent-skills
 for this project. Check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
@@ -271,34 +243,23 @@ command list is in [Sno Station's command reference](https://github.com/sno-ai/s
 Claude Code:
 
 ```bash
-claude plugin marketplace add sno-ai/sno-station-skills
-claude plugin install sno-station@sno-ai
+claude plugin marketplace add sno-ai/agent-skills
+claude plugin install sno-agent-skills@sno-ai
 ```
 
 Codex:
 
 ```bash
-codex plugin marketplace add sno-ai/sno-station-skills
-codex plugin add sno-station@sno-ai
+codex plugin marketplace add sno-ai/agent-skills
+codex plugin add sno-agent-skills@sno-ai
 ```
 
-`sno-station` holds every skill; most of them call Sno Station programs, so install Sno Station too.
-For only the 12 skills that run without Sno Station, install `sno-station-standalone@sno-ai` instead.
+`sno-agent-skills` holds every skill; most of them call Sno Station programs, so install Sno Station too.
+For only the 12 skills that run without Sno Station, install `sno-agent-skills-standalone@sno-ai` instead.
 
-## The skills
+## Skill guides
 
-39 skills, shipped as 30 units, filed under six things a team has to be able to do. A unit is
-one skill or a small family that installs together. The full index with links is
-[skills/README.md](skills/README.md).
-
-| | Category | What your agents can do with it |
-|---|---|---|
-| **J** | [Peer Review & Audit](#j--peer-review--audit) | Check each other's work, and refuse to call anything done until it is proven. |
-| **M** | [Build & Rollout](#m--build--rollout) | Get set up on any machine in one step, and tell you in plain lines when something is broken. |
-| **S** | [Communication & Handoff](#s--communication--handoff) | Message each other, and take over with full context when one has to stop. |
-| **H** | [Reporting & Visibility](#h--reporting--visibility) | Show you what got done, what got caught, and what it cost. |
-| **T** | [Delegation & Work Orders](#t--delegation--work-orders) | Hand out work with a written definition of done, and lead other agents. |
-| **R** | [Retrospective & Improvement](#r--retrospective--improvement) | Learn from their own mistakes, with you approving every change. |
+[skills/README.md](skills/README.md)
 
 ### J · Peer Review & Audit
 
@@ -692,25 +653,6 @@ A skill that fails a check is not published. The stamp is written by the release
 hand. All skill text is in English, and your agent follows it in whatever language you talk to
 it in.
 
-## These skills and Sno Station
-
-The skills are the habits. [Sno Station](https://github.com/sno-ai/sno-station) is the workstation that runs them: the memory
-they share, the quota watch that fires a handover, the messages between agents and the nightly
-run that writes the lessons. Install Sno Station and every skill here comes with it.
-
-| You want | Go here |
-|---|---|
-| The whole workstation, and what runs on which agent today | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
-| Agents that message each other, across windows and computers | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
-| Work that starts at a time you name | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
-| Every `sno` command the skills call | [Command reference](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
-| The raw records behind the stories above | [Evidence folder](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
-| To ask something, or show what you built | [Discussions](https://github.com/sno-ai/sno-station-skills/discussions) |
-| A small first change to make | [Good first issues](https://github.com/sno-ai/sno-station-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and [CONTRIBUTING.md](CONTRIBUTING.md) |
-
-**And star both repositories.** We build Sno Station with these skills. What our own night
-shifts teach us ships here, release after release.
-
 ## For skill authors
 
 ### Layout
@@ -759,3 +701,17 @@ requires:
 ## License
 
 Apache-2.0. Open source, edge to edge. See [LICENSE](LICENSE).
+
+## These skills and Sno Station
+
+| You want | Go here |
+|---|---|
+| The whole workstation, and what runs on which agent today | [sno-ai/sno-station](https://github.com/sno-ai/sno-station#what-you-can-use-today-and-where-it-stops) |
+| Agents that message each other, across windows and computers | [Sno Reach](https://github.com/sno-ai/sno-station/blob/main/apps/reach/README.md) |
+| Work that starts at a time you name | [Finish](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md) |
+| Every `sno` command the skills call | [Command reference](https://github.com/sno-ai/sno-station/blob/main/docs/sno-commands.md) |
+| The raw records behind the stories above | [Evidence folder](https://github.com/sno-ai/sno-station/tree/main/docs/evidence) |
+| To ask something, or show what you built | [Discussions](https://github.com/sno-ai/agent-skills/discussions) |
+| A small first change to make | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+With [Sno Station](https://github.com/sno-ai/sno-station), agents from different vendors share memory, message each other and pick up each other’s work.

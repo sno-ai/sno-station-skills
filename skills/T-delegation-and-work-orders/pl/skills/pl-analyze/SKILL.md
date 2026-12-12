@@ -1,6 +1,8 @@
 ---
 name: pl-analyze
 description: "PL (Project Lead) role sub-skill for incident analysis and process evaluation. Loaded through the pl core routing table, or when the owner explicitly asks for a retrospective or root-cause write-up; NEVER auto-load from ambient context."
+metadata:
+  internal: true
 requires:
   programs: []
   harness:
