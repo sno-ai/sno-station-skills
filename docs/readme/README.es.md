@@ -303,7 +303,7 @@ Si solo quieres las 12 skills que funcionan sin Sno Station, instala `sno-statio
 
 ## Las skills
 
-39 skills, distribuidas en 30 unidades, ordenadas según seis cosas que un equipo tiene que saber
+40 skills, distribuidas en 31 unidades, ordenadas según seis cosas que un equipo tiene que saber
 hacer. Una unidad es una skill suelta o una pequeña familia que se instala junta. El índice
 completo con enlaces está en [skills/README.md](../../skills/README.md).
 

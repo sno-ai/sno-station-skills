@@ -305,7 +305,7 @@ Pour n'avoir que les 12 skills qui tournent sans Sno Station, installez plutôt 
 
 ## Les skills
 
-39 skills, livrés en 30 unités, rangés selon six choses qu'une équipe doit savoir faire. Une unité,
+40 skills, livrés en 31 unités, rangés selon six choses qu'une équipe doit savoir faire. Une unité,
 c'est un skill seul ou une petite famille qui s'installe d'un bloc. L'index complet avec les liens est
 dans [skills/README.md](../../skills/README.md).
 

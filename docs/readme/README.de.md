@@ -308,7 +308,7 @@ Willst du nur die 12 Skills, die ohne Sno Station laufen, nimm stattdessen `sno-
 
 ## Die Skills
 
-39 Skills, ausgeliefert als 30 Einheiten, sortiert nach sechs Dingen, die ein Team können muss.
+40 Skills, ausgeliefert als 31 Einheiten, sortiert nach sechs Dingen, die ein Team können muss.
 Eine Einheit ist ein einzelner Skill oder eine kleine Familie, die zusammen installiert wird. Den
 vollständigen Index mit Links findest du in [skills/README.md](../../skills/README.md).
 
