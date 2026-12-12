@@ -157,7 +157,7 @@ Antigravity (`agy`), Grok Build (`grok`), Hermes Agent and OpenCode.
 
 ```toml
 [agents.claude-code]
-model = "claude-opus-5-5"
+model = ["claude-opus-5-5", "claude-sonnet-5-5"]         # the first is the default; the next takes over when it runs out
 [agents.agy]
 model = "gemini-4-neon-high"                          # Antigravity can also run Claude; tie the one you want
 [agents.grok]
@@ -180,8 +180,11 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
   refusal naming every agent and why, never a quiet same-vendor review. A takeover may stay on the same vendor,
   so quota running out never stops the work.
 - **Models, not just agents.** Each agent is tied to the model you name. Antigravity and Hermes Agent can run several
-  vendors' models, so they take part only once tied to one; OpenCode uses its own configured model if you name none.
-- **No file, no surprise.** Without the file, Codex and Claude Code review each other with equal weight.
+  vendors' models, so they take part only once tied to one; OpenCode uses its own configured model if you name none. Give an agent a list of models and the first is its
+  default; when that model's own quota runs out, the next one in the list is used. OpenCode's free models have a usage cap of their own; when one is reached, the next one takes over.
+- **You never write it by hand.** `sno setup` writes a starter table from the agents you have installed and signed
+  in to, and `sno update` adds new ones without touching your lines. Tell any agent in plain words how you want the
+  work split; it changes the file and shows you at once who now comes first, who is skipped and why.
 
 ## I yelled at my agent last night. It took notes.
 

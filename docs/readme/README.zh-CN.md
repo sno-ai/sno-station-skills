@@ -108,7 +108,7 @@ peer-review this
 
 ```toml
 [agents.claude-code]
-model = "claude-opus-5-5"
+model = ["claude-opus-5-5", "claude-sonnet-5-5"]         # 第一个是默认，用完了由下一个接上
 [agents.agy]
 model = "gemini-4-neon-high"                          # Antigravity 也能跑 Claude，在这里指定你要用的模型
 [agents.grok]
@@ -125,8 +125,8 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 - **按顺序找，按权重分，也能固定搭档。** 每行按顺序逐组尝试，组内的 agent 按权重分活儿。以 `"default"` 结尾的行会接着试默认行，其余行只用本行列出的搭档。
 - **先查额度。** 派活儿前先查每个 agent 的额度。厂商按模型分别算额度，就按模型查。额度用完、没登录、超时或没给出答复，都换下一个。
 - **审查和搭档总是找另一家厂商。** 审查、再看一遍或找搭档时，以实际答复的模型判断厂商。另一家厂商都找不到时，只返回一次拒绝，逐个说明每个 agent 为什么用不了。接手可以交给同一家厂商，额度用完也能接着干。
-- **每个 agent 可以指定模型。** Antigravity 和 Hermes Agent 能用多家厂商的模型，指定一个才参与。OpenCode 没有指定时会用自己的配置。
-- **没配文件也能用。** 没有这个文件时，Codex 和 Claude Code 以相同权重互相审查。
+- **每个 agent 可以指定模型。** Antigravity 和 Hermes Agent 能用多家厂商的模型，指定一个才参与。OpenCode 没有指定时会用自己的配置。给一个 agent 列出多个模型时，第一个是默认；这个模型自己的额度用完了，就换列表里的下一个。OpenCode 的免费模型也有自己的用量上限，用到上限就换下一个。
+- **不用手写。** `sno setup` 按你已安装并登录的 agent 写好一份初始表，`sno update` 加入新 agent，不动你写的行。用大白话告诉任何一个 agent 你想怎么分活儿，它改好文件，马上给你看现在谁排第一、谁被跳过、为什么。
 
 ## 昨晚骂了它一顿，它记小本本上了
 

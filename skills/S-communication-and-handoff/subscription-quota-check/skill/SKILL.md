@@ -62,6 +62,27 @@ that says when the numbers are last-known rather than current.
 Review and pair require a different vendor. Handoff may stay on the same vendor.
 Without a routing file, Codex and Claude Code have equal weight.
 
+### Changing the table from what the user says
+
+Nobody writes this file by hand. `sno setup` and `sno update` run
+`sno subscription-quota-check --write-routing`, which writes a starter table from the agents that are
+installed, signed in and have readable quota, and later adds newly installed agents without touching
+lines someone wrote. Run it yourself when the file is missing.
+
+When the user says how work should be split ("Claude should ask Antigravity first", "never let OpenCode
+take over", "Codex reviews with its cheaper model first"):
+
+1. Make the smallest edit that says it. A preference about one caller goes in that caller's row under
+   `[routes]`; a preference for everyone goes in `default`. End a row with `"default"` unless the user
+   wants only the agents named. Models go under `[agents.<id>]`: `model = "<model>"`, or an ordered list
+   `model = ["<first>", "<fallback>"]`, where the first model is the default and the rest are tried in
+   order. Leave every other line as it is.
+2. Prove it at once: run `sno subscription-quota-check --pick review --from <caller> --json` (and
+   `--pick handoff` when the change is about takeover) for each caller the edit touched.
+3. Tell the user in one sentence per caller who comes first now, who was skipped and why (same vendor,
+   quota used up, not signed in). If the pick refuses the file, it names the line and the reason: fix that
+   line and pick again.
+
 ## What comes back
 
 A verdict per vendor, and one overall. The exit code carries the same answer, so a caller

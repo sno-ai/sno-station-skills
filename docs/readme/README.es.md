@@ -163,7 +163,7 @@ Grok Build (`grok`), Hermes Agent y OpenCode.
 
 ```toml
 [agents.claude-code]
-model = "claude-opus-5-5"
+model = ["claude-opus-5-5", "claude-sonnet-5-5"]         # El primero es el predeterminado. El siguiente toma el relevo cuando se le agota la cuota.
 [agents.agy]
 model = "gemini-4-neon-high"                          # Antigravity también puede ejecutar Claude. Fija el modelo que quieras usar.
 [agents.grok]
@@ -193,9 +193,13 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 - **Modelos, no solo agentes.** Cada agente queda vinculado al modelo que indiques.
   Antigravity y Hermes Agent pueden ejecutar modelos de varios proveedores, así que solo
   participan cuando les fijas uno. Si no indicas ninguno para OpenCode, usa el que tiene
-  configurado.
-- **Sin archivo, sin sorpresas.** Si falta el archivo, Codex y Claude Code se revisan entre
-  sí con el mismo peso.
+  configurado. Si das a un agente una lista de modelos, el primero es el predeterminado;
+  cuando se agota la cuota de ese modelo, se usa el siguiente de la lista. Los modelos
+  gratuitos de OpenCode tienen su propio límite de uso; al alcanzarlo, toma el relevo el siguiente.
+- **Nunca lo escribes a mano.** `sno setup` escribe una tabla inicial con los agentes que
+  tienes instalados y con la sesión iniciada, y `sno update` añade los nuevos sin tocar tus
+  líneas. Dile a cualquier agente, con palabras sencillas, cómo quieres repartir el trabajo:
+  cambia el archivo y te muestra al momento quién va primero ahora, a quién se salta y por qué.
 
 ## Anoche le grité a mi agente. Tomó apuntes.
 

@@ -141,7 +141,7 @@ Codex、Antigravity、Grok Build、Hermes Agent 和 OpenCode 都能擔任任一�
 
 ```toml
 [agents.claude-code]
-model = "claude-opus-5-5"
+model = ["claude-opus-5-5", "claude-sonnet-5-5"]         # 第一個是預設，用完了由下一個接手
 [agents.agy]
 model = "gemini-4-neon-high"                          # Antigravity 也能跑 Claude，請在這裡指定要用的模型
 [agents.grok]
@@ -158,8 +158,8 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 - **依順序找，按權重分，也能固定搭檔。** 每列按順序逐組嘗試，組內的 agent 按權重分工。以 `"default"` 結尾的列會接著試預設列，其餘各列只用該列列出的搭檔。
 - **先查額度。** 分派工作前先查每個 agent 的額度。廠商按模型分開計算，就按模型查。額度用完、未登入、逾時或沒有給出回覆，都換下一個。
 - **審查和搭檔一律找另一家廠商。** 審查、再看一遍或找搭檔時，廠商以實際回覆的模型為準。找不到其他廠商時，只回覆一次拒絕，逐一說明每個 agent 無法使用的原因。接手可以交給同一家廠商，額度用完也能繼續工作。
-- **每個 agent 可以指定模型。** Antigravity 和 Hermes Agent 能執行多家廠商的模型，指定一個才會參與。OpenCode 未指定時會用自己的設定。
-- **沒有設定檔也能用。** 沒有這個檔案時，Codex 和 Claude Code 以相同的權重互相審查。
+- **每個 agent 可以指定模型。** Antigravity 和 Hermes Agent 能執行多家廠商的模型，指定一個才會參與。OpenCode 未指定時會用自己的設定。給一個 agent 列出多個模型時，第一個是預設；這個模型自己的額度用完了，就換清單裡的下一個。OpenCode 的免費模型也有自己的用量上限，用到上限就換下一個。
+- **不必手寫。** `sno setup` 會依你已安裝並登入的 agent 寫好一份初始表，`sno update` 會加入新的 agent，不動你寫的列。用白話告訴任何一個 agent 你想怎麼分工，它會改好檔案，並立刻讓你看到現在誰排第一、誰被跳過、原因是什麼。
 
 ## 昨晚我對 agent 發飆。它默默記下來了。
 
