@@ -22,6 +22,14 @@ cat >"$root/bin/codex" <<'STUB'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 [[ "${1:-}" == login ]] && exit 0   # the wrapper's logged-in probe
+if [[ "$*" == "debug models" ]]; then
+    case "$CATALOG" in
+        latest) printf '%s\n' '{"models":[{"slug":"hidden","visibility":"hide","priority":1},{"slug":"other","visibility":"list","priority":4},{"slug":"chosen","visibility":"list","priority":2}]}' ;;
+        unavailable) exit 7 ;;
+        unlisted) printf '%s\n' '{"models":[]}' ;;
+    esac
+    exit 0
+fi
 printf '%s\n' "$@" >"$CAPTURE_ARGS"
 while [[ $# -gt 0 ]]; do
     if [[ "$1" == --output-last-message ]]; then
@@ -35,15 +43,18 @@ STUB
 chmod +x "$root/bin/codex"
 failures=0
 
-for state in configured absent empty missing; do
+for state in configured absent empty missing latest unavailable unlisted; do
     config="$root/config with spaces"
     case "$state" in
         configured) printf '[other]\nreviewer = "wrong-section"\n[models] # roles\n coder = "coder-fixture"\n reviewer = "review-fixture" # selected\n eval = "eval-fixture"\n' >"$config/sno/models.toml" ;;
+        latest|unavailable|unlisted) printf '[models]\nreviewer = "latest"\n' >"$config/sno/models.toml" ;;
         absent) config="$root/absent" ;;
         empty) printf '[models]\nreviewer = ""\n' >"$config/sno/models.toml" ;;
         missing) printf "[models]\neval = 'eval-fixture'\n[other]\nreviewer = 'wrong-section'\n" >"$config/sno/models.toml" ;;
     esac
-    env -u CODEX_EFFORT REVIEW_CALLER=claude-code PATH="$root/bin:$PATH" TMPDIR="$root/tmp" \
+    unset CODEX_EFFORT
+    [[ "$state" != configured ]] || export CODEX_EFFORT=low
+    env CATALOG="$state" REVIEW_CALLER=claude-code PATH="$root/bin:$PATH" TMPDIR="$root/tmp" \
         XDG_CONFIG_HOME="$config" CODEX_MODEL=ignored-env-model \
         CAPTURE_ARGS="$root/args" STATS_FILE="$root/$state.jsonl" \
         FINDINGS_FILE="$root/findings.jsonl" REVIEW_ARCHIVE_DIR="$root/archive" \
@@ -55,13 +66,19 @@ import sys
 
 args = pathlib.Path(sys.argv[1]).read_text().splitlines()
 flags = [arg for arg in args if arg in ('--model', '-m') or arg.startswith(('--model=', '-m='))]
-if sys.argv[2] == 'configured':
+state = sys.argv[2]
+if state in ('configured', 'latest'):
     assert flags == ['--model'], args
-    assert args[args.index('--model') + 1] == 'review-fixture', args
+    assert args[args.index('--model') + 1] == ('chosen' if state == 'latest' else 'review-fixture'), args
 else:
     assert flags == [], args
 assert 'ignored-env-model' not in args, args
-assert 'model_reasoning_effort=high' in args, args
+effort = [arg for arg in args if arg.startswith('model_reasoning_effort=')]
+assert effort == (['model_reasoning_effort=low'] if state == 'configured' else []), args
+if state in ('unavailable', 'unlisted'):
+    err = pathlib.Path(sys.argv[1]).with_name('err').read_text()
+    assert err.count('codex debug models') == 1, err
+    assert ('exit 7' if state == 'unavailable' else 'no listed model') in err, err
 PY
     then
         printf 'PASS reviewer model settings: %s\n' "$state"
@@ -110,7 +127,7 @@ if result == 'ok':
     assert args[args.index('--model') + 1] == 'review-model-x', args
 else:
     assert '--model' not in args, args
-assert args[args.index('--effort') + 1] == 'medium', args
+assert '--effort' not in args, args
 assert args[args.index('--tools') + 1] == '', args
 rows = [json.loads(line) for line in (root / f'claude-{result}.jsonl').read_text().splitlines()]
 end = next(row for row in rows if row['event'] == 'end')

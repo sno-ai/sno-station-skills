@@ -26,7 +26,7 @@
 #   REVIEW_AUTHOR      — the harness that wrote the work under
 #                        review (default: REVIEW_CALLER). Only labels the uploaded
 #                        review.run event; it never changes the reviewer choice.
-#   CODEX_EFFORT       — Codex reasoning effort (default: high)
+#   CODEX_EFFORT       — Codex reasoning effort (optional override)
 #   REVIEW_KIND        — prompt selection: code (default) | plan/spec/doc
 #                        (plan-specific adversarial prompt: premise attack,
 #                        probe-evidence classification, coverage statement)
@@ -274,7 +274,7 @@ fi
 source "$SKILL_DIR/scripts/lib/sno-model.sh" || exit 2
 CODEX_MODEL="$(sno_model reviewer)" || exit 2
 CLAUDE_MODEL="$(sno_model reviewer_claude)" || exit 2
-CODEX_EFFORT="${CODEX_EFFORT:-high}"
+CODEX_EFFORT="${CODEX_EFFORT:-}"
 FOCUS_TEXT="${FOCUS:-none}"
 
 STALL_SECS="${STALL_SECS:-600}"
@@ -910,12 +910,12 @@ run_reviewer_once() {
     if [[ "$REVIEWER" == codex && -n "$REVIEWER_MODEL" ]]; then
         codex_args+=(--model "$REVIEWER_MODEL")
     fi
+    [[ -z "$CODEX_EFFORT" ]] || codex_args+=(-c "model_reasoning_effort=$CODEX_EFFORT")
     # Streaming reasoning summaries are the ONLY liveness signal this watchdog
     # has: without them codex writes its header, then nothing at all until the
     # final message lands. A growth-based stall check against a silent process kills
     # healthy runs.
     codex_args+=(
-        -c "model_reasoning_effort=$CODEX_EFFORT"
         -c "model_reasoning_summary=detailed"
         --output-last-message "$last_msg_file" -
     )
@@ -925,7 +925,7 @@ run_reviewer_once() {
         claude_args+=(--model "$REVIEWER_MODEL")
     fi
     claude_args+=(
-        --effort medium --tools ''
+        --tools ''
         --disable-slash-commands --strict-mcp-config --no-session-persistence
         --output-format text
     )

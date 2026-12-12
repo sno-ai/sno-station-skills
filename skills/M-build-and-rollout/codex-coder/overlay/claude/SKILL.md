@@ -22,7 +22,7 @@ must not block the requested function or development work.
 
 Act as a thin dispatcher. Determine the target language, then hand the whole implementation to Codex through a direct `codex exec` run owned by this session. The canonical language instructions live under `~/.codex/skills`; do not use same-named Claude skills as substitutes.
 
-Dispatch always uses `low` effort, set by this skill's frontmatter. The separate Codex coding task uses the model from role `coder` with `high` effort. If the original request selects the reviewer model, use the model from role `reviewer` with `low` effort. Roles live in the `[models]` table of `${XDG_CONFIG_HOME:-$HOME/.config}/sno/models.toml`; an absent file, missing role, or empty value means omit `--model` so the Codex default applies. An effort explicitly selected in the original request overrides either default. Loading a language skill does not switch effort inside a running task: set both values when launching that task.
+The frontmatter's `low` effort applies only to dispatch. Leave the coding run's model and effort to Codex unless overridden below.
 
 ## Codex runs with the sandbox off
 
@@ -108,18 +108,18 @@ Do not restate the language standards in the handoff. The selected Codex skills 
 ## Launch and wait
 
 1. Write the handoff prompt to a file in the scratchpad (`<scratch>/codex-<slug>.prompt.md`).
-2. Resolve model and effort from the original request: default to role `coder` and `model_reasoning_effort=high`; an explicit reviewer-model selection uses role `reviewer` and `model_reasoning_effort=low`. Read the role's value from `[models]` in `${XDG_CONFIG_HOME:-$HOME/.config}/sno/models.toml` and pass it as `--model <value>`; omit `--model` when the value is absent or empty. If the request explicitly selects an effort, use it with the selected model.
+2. Use role `coder` unless the request selects the `reviewer` model. In Bash, source the sibling skill's `../peer-review/scripts/lib/sno-model.sh` relative to this skill directory and run `sno_model <role>` to resolve the optional `models.toml` setting (including `latest`). Stop on a read error. Pass the result as one value, or omit `--model` if the result is empty. Use the requested effort or, if unspecified, `CODEX_EFFORT`. If neither is set, omit the effort option.
 3. Start the run in the background — one Bash call, `run_in_background: true`, never a trailing `&`:
 
    ```
    cd <workspace> && codex exec --skip-git-repo-check \
-       [--model <value>] -c model_reasoning_effort=<effort> -c model_reasoning_summary=detailed \
+       [--model <value>] [-c model_reasoning_effort=<effort>] -c model_reasoning_summary=detailed \
        -o <scratch>/codex-<slug>.last.md - < <scratch>/codex-<slug>.prompt.md \
        > <scratch>/codex-<slug>.out.log 2> <scratch>/codex-<slug>.err.log; \
      printf '%s\n' "$?" > <scratch>/codex-<slug>.done
    ```
 
-   Use the coding effort above; do not inherit the dispatcher's `low`. The `.done`
+   The `.done`
    marker is written only when codex has exited, and carries the exit status.
 4. Arm the wait with the heartbeat skill: `sno heartbeat --label codex-<slug> --until-file
    <scratch>/codex-<slug>.done -- tail -c 300 <scratch>/codex-<slug>.err.log`, then attach the
