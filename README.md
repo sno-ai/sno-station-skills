@@ -613,6 +613,17 @@ has to happen at a time you will not be there for.
 
 *Use it when:* you run several workstreams and want one point of contact. You start it by name.
 
+#### [think-deeper](skills/T-delegation-and-work-orders/think-deeper/) — raise a request to a leading practitioner's standard before work starts
+
+- **Fills the five open gaps:** states the purpose, unasked practitioner work, rawest material,
+  methods and tools, and an outside check that can fail, each backed by opened files or commands.
+- **Checks the load-bearing assumption first:** names what the request takes for granted that the
+  answer depends on most and puts its check at the start, without adding extra deliverables.
+- **Exits early when nothing is missing:** if the request already meets that standard, it says so
+  and runs it as asked.
+
+*Use it when:* you want a deeper, more rigorous version of a task or question before starting.
+
 ### R · Retrospective & Improvement
 
 *The team looks back at its own work and turns lessons into rules and better practice.*
