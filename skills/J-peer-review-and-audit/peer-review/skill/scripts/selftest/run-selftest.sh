@@ -781,6 +781,18 @@ REP
     out="$(FINDINGS_FILE="$store" bash "$FINDINGS" list 2>&1)"
     grep -q 'Token is logged in plaintext' <<<"$out" || return 1
     grep -q '3 finding(s) still undecided' <<<"$out"
+
+    # unknown options and missing values must fail with exit 2 instead of printing every row
+    local rc=0 stdout_bad="" stderr_bad=""
+    stdout_bad="$(FINDINGS_FILE="$store" bash "$FINDINGS" list --staus undecided 2>"$ROOT/findings-bad.err")" || rc=$?
+    stderr_bad="$(cat "$ROOT/findings-bad.err")"
+    [[ "$rc" -eq 2 ]] || return 1
+    [[ -z "$stdout_bad" ]] || return 1
+    grep -q "unknown option '--staus'" <<<"$stderr_bad" || return 1
+    rc=0
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --status >/dev/null 2>"$ROOT/findings-miss.err" || rc=$?
+    [[ "$rc" -eq 2 ]] || return 1
+    grep -q "missing value for '--status'" "$ROOT/findings-miss.err"
 }
 check "findings are recorded per file; a repeat updates the row, not a new one" case_findings
 

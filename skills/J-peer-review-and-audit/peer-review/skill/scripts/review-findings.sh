@@ -207,9 +207,23 @@ if cmd == "record":
           f"({len(rows)} findings on record)", file=sys.stderr)
 
 elif cmd == "list":
+    st = fl = sv = limit_raw = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("--status", "--file", "--severity", "--limit"):
+            if i + 1 >= len(args):
+                print(f"review-findings list: missing value for '{arg}'", file=sys.stderr); sys.exit(2)
+            val = args[i + 1]
+            if arg == "--status": st = val
+            elif arg == "--file": fl = val
+            elif arg == "--severity": sv = val
+            elif arg == "--limit": limit_raw = val
+            i += 2
+        else:
+            print(f"review-findings list: unknown option '{arg}'", file=sys.stderr); sys.exit(2)
     rows = load()
-    st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
-    limit = int(opt("--limit", "0") or 0)
+    limit = int(limit_raw or "0")
     if st: rows = [r for r in rows if r.get("status") == st]
     if fl: rows = [r for r in rows if fl in r.get("file", "")]
     if sv: rows = [r for r in rows if r.get("severity") == sv]
