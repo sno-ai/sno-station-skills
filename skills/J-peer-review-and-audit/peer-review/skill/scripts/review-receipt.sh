@@ -35,6 +35,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+case "$since" in
+    today|all|[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+    *) echo "review-receipt: --since needs YYYY-MM-DD, today or all" >&2; exit 2 ;;
+esac
+
 if [ ! -r "$STATS_FILE" ]; then
     echo "review-receipt: no ledger at $STATS_FILE — no reviews have run" >&2
     exit 0
