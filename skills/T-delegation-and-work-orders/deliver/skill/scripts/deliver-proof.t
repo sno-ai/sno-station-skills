@@ -39,8 +39,12 @@ ok 'same-second runs retain their own logs and rows'
 mkdir -p -- "$root/empty-repo"
 status="$(cd -- "$root/empty-repo" && run)"
 [[ "$status" == 0 && "$(cat "$root/out")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' && ! -s "$root/err" ]] || fail 'no arguments print usage to stdout and succeed'
+status="$(cd -- "$root/empty-repo" && run --help)"
+[[ "$status" == 0 && "$(cat "$root/out")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' && ! -s "$root/err" ]] || fail '--help prints usage to stdout and exits 0'
+status="$(cd -- "$root/empty-repo" && run -h)"
+[[ "$status" == 0 && "$(cat "$root/out")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' && ! -s "$root/err" ]] || fail '-h prints usage to stdout and exits 0'
 [[ "$(run unknown)" == 2 ]] || fail 'unknown verb exits 2'
-ok 'no arguments and unknown verb have distinct exit contracts'
+ok 'no arguments, --help, -h, and unknown verb have distinct exit contracts'
 
 charter pass
 cp -- "$root/pass/work.md" "$root/pass/before"
