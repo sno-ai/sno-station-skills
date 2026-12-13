@@ -784,6 +784,18 @@ REP
 }
 check "findings are recorded per file; a repeat updates the row, not a new one" case_findings
 
+case_findings_bad_limit() { # a --limit that is not a whole number is a usage error, not a traceback
+    local store="$ROOT/findings.jsonl" err="$ROOT/findings-limit.err" rc=0 value
+    for value in abc -1 1.5; do
+        rc=0
+        FINDINGS_FILE="$store" bash "$FINDINGS" list --limit "$value" >/dev/null 2>"$err" || rc=$?
+        [[ "$rc" -eq 2 ]] || return 1
+        [[ "$(cat "$err")" == 'review-findings list: --limit needs a whole number' ]] || return 1
+    done
+    [[ "$(FINDINGS_FILE="$store" bash "$FINDINGS" list --limit 1 2>/dev/null | grep -c '^[0-9a-f]\{8\}')" -eq 1 ]]
+}
+check "review-findings.sh list rejects a --limit that is not a whole number" case_findings_bad_limit
+
 # ---- 17. a ruling sticks, and only settled rulings are replayed, bounded ----
 case_findings_status() {
     local store="$ROOT/findings.jsonl" id out
