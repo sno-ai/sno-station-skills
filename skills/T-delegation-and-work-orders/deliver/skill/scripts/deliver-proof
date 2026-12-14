@@ -70,7 +70,7 @@ append_row() {
 }
 
 [[ $# -gt 0 ]] || usage 0
-if [[ $1 == --help && $# -eq 1 ]]; then
+if [[ ( $1 == --help || $1 == -h ) && $# -eq 1 ]]; then
     usage 0
 fi
 case "$1" in
