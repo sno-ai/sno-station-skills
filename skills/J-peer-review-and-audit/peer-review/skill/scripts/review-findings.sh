@@ -209,8 +209,8 @@ if cmd == "record":
 elif cmd == "list":
     rows = load()
     st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
-    raw_limit = opt("--limit", "0") or "0"
-    if not re.fullmatch(r"[0-9]+", raw_limit):
+    raw_limit = opt("--limit") or "0"
+    if not raw_limit.isdecimal():
         print("review-findings list: --limit needs a whole number", file=sys.stderr); sys.exit(2)
     limit = int(raw_limit)
     if st: rows = [r for r in rows if r.get("status") == st]

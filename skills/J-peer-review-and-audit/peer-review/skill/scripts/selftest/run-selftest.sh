@@ -784,17 +784,21 @@ REP
 }
 check "findings are recorded per file; a repeat updates the row, not a new one" case_findings
 
-case_findings_bad_limit() { # a --limit that is not a whole number is a usage error, not a traceback
-    local store="$ROOT/findings.jsonl" err="$ROOT/findings-limit.err" rc=0 value
-    for value in abc -1 1.5; do
+case_findings_bad_limit() {
+    local store="$ROOT/findings.jsonl" out="$ROOT/limit.out" err="$ROOT/limit.err" limit rc failed=0
+    for limit in abc -1 1.5; do
         rc=0
-        FINDINGS_FILE="$store" bash "$FINDINGS" list --limit "$value" >/dev/null 2>"$err" || rc=$?
-        [[ "$rc" -eq 2 ]] || return 1
-        [[ "$(cat "$err")" == 'review-findings list: --limit needs a whole number' ]] || return 1
+        FINDINGS_FILE="$store" bash "$FINDINGS" list --limit "$limit" >"$out" 2>"$err" || rc=$?
+        if [[ "$rc" -ne 2 || -s "$out" ]] ||
+            ! cmp -s - "$err" <<< 'review-findings list: --limit needs a whole number'; then
+            printf 'list --limit %s: expected usage error (exit 2), got exit %s\n' "$limit" "$rc" >&2
+            failed=1
+        fi
     done
-    [[ "$(FINDINGS_FILE="$store" bash "$FINDINGS" list --limit 1 2>/dev/null | grep -c '^[0-9a-f]\{8\}')" -eq 1 ]]
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --limit 1 >"$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 && "$failed" -eq 0 ]]
 }
-check "review-findings.sh list rejects a --limit that is not a whole number" case_findings_bad_limit
+check "list rejects invalid limits and --limit 1 prints one finding" case_findings_bad_limit
 
 # ---- 17. a ruling sticks, and only settled rulings are replayed, bounded ----
 case_findings_status() {
