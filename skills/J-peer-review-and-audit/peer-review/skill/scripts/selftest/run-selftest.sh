@@ -659,19 +659,25 @@ case_receipt_check() {
 }
 check "--check exits 1 with uncovered runs and 0 without" case_receipt_check
 
-case_receipt_bad_since() { # a --since it cannot read is a usage error, not an empty window
-    local ledger="$ROOT/ledger-receipt.jsonl" err="$ROOT/receipt-since.err" rc=0 value
-    for value in yesterday 7d 12/01/2026; do
+case_receipt_bad_since() {
+    local since rc out="$ROOT/receipt.out" err="$ROOT/receipt.err"
+    local expected="review-receipt: --since needs YYYY-MM-DD, today or all"
+    local ledger="$ROOT/ledger-receipt.jsonl"
+    for since in yesterday 7d 12/01/2026; do
         rc=0
-        STATS_FILE="$ledger" bash "$RECEIPT" --since "$value" >/dev/null 2>"$err" || rc=$?
-        [[ "$rc" -eq 2 ]] || return 1
-        [[ "$(cat "$err")" == 'review-receipt: --since needs YYYY-MM-DD, today or all' ]] || return 1
+        STATS_FILE="$ledger" bash "$RECEIPT" --since "$since" >"$out" 2>"$err" || rc=$?
+        [[ "$rc" -eq 2 && ! -s "$out" ]] || return 1
+        cmp -s "$err" - <<<"$expected" || return 1
     done
-    for value in all today 2026-12-01; do
-        STATS_FILE="$ledger" bash "$RECEIPT" --since "$value" >/dev/null 2>&1 || return 1
+    rc=0
+    STATS_FILE="$ROOT/missing.jsonl" bash "$RECEIPT" --since yesterday >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$out" ]] || return 1
+    cmp -s "$err" - <<<"$expected" || return 1
+    for since in all today 2026-12-01; do
+        STATS_FILE="$ledger" bash "$RECEIPT" --since "$since" >/dev/null || return 1
     done
 }
-check "review-receipt.sh refuses a --since that is not YYYY-MM-DD, today or all" case_receipt_bad_since
+check "receipt rejects invalid --since values even without a ledger" case_receipt_bad_since
 
 case_help() {
     local script="$1" synopsis="$2" flag out failed=0 err="$ROOT/help.err"

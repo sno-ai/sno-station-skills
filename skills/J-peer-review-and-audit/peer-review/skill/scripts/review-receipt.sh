@@ -36,20 +36,16 @@ while [ $# -gt 0 ]; do
 done
 
 case "$since" in
-    today|all|[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
-    *) echo "review-receipt: --since needs YYYY-MM-DD, today or all" >&2; exit 2 ;;
+    today) since_date="$(date +%F)" ;;
+    all)   since_date="0000-00-00" ;;
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) since_date="$since" ;;
+    *)     echo "review-receipt: --since needs YYYY-MM-DD, today or all" >&2; exit 2 ;;
 esac
 
 if [ ! -r "$STATS_FILE" ]; then
     echo "review-receipt: no ledger at $STATS_FILE — no reviews have run" >&2
     exit 0
 fi
-
-case "$since" in
-    today) since_date="$(date +%F)" ;;
-    all)   since_date="0000-00-00" ;;
-    *)     since_date="$since" ;;
-esac
 
 python3 - "$STATS_FILE" "$since_date" "$journey" "$check" <<'PY'
 import json, os, sys
