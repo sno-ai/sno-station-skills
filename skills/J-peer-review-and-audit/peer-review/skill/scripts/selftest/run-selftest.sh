@@ -837,6 +837,19 @@ case_findings_bad_limit() {
 }
 check "list rejects invalid limits and --limit 1 prints one finding" case_findings_bad_limit
 
+case_findings_bad_status_severity() {
+    local store="$ROOT/findings.jsonl" out="$ROOT/badval.out" err="$ROOT/badval.err" rc
+    rc=0; FINDINGS_FILE="$store" bash "$FINDINGS" list --status acepted >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$out" ]] && cmp -s - "$err" <<< "review-findings list: bad status 'acepted'" ||
+        { printf 'list --status acepted: expected exit 2, got exit %s\n' "$rc" >&2; return 1; }
+    rc=0; FINDINGS_FILE="$store" bash "$FINDINGS" list --severity hgih >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$out" ]] && cmp -s - "$err" <<< "review-findings list: bad severity 'hgih'" ||
+        { printf 'list --severity hgih: expected exit 2, got exit %s\n' "$rc" >&2; return 1; }
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --status undecided >"$out" || return 1
+    grep -Eq '^[[:xdigit:]]{12} ' "$out"
+}
+check "list rejects a mistyped --status or --severity and still lists --status undecided" case_findings_bad_status_severity
+
 case_findings_unknown_option() {
     local store="$ROOT/findings.jsonl" out="$ROOT/unknown.out" err="$ROOT/unknown.err" rc=0
     FINDINGS_FILE="$store" bash "$FINDINGS" list --staus undecided >"$out" 2>"$err" || rc=$?

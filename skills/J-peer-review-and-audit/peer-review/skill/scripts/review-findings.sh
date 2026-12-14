@@ -212,6 +212,11 @@ elif cmd == "list":
             print(f"review-findings list: unknown option '{name}'", file=sys.stderr); sys.exit(2)
     rows = load()
     st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
+    # A mistyped value would match nothing and read as "nothing in that state".
+    if st and st not in ("accepted", "rejected", "superseded", "undecided"):
+        print(f"review-findings list: bad status '{st}'", file=sys.stderr); sys.exit(2)
+    if sv and sv not in ("critical", "high", "medium", "low"):
+        print(f"review-findings list: bad severity '{sv}'", file=sys.stderr); sys.exit(2)
     raw_limit = opt("--limit") or "0"
     if not raw_limit.isdecimal():
         print("review-findings list: --limit needs a whole number", file=sys.stderr); sys.exit(2)
