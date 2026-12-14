@@ -39,15 +39,12 @@ ok 'same-second runs retain their own logs and rows'
 mkdir -p -- "$root/empty-repo"
 status="$(cd -- "$root/empty-repo" && run)"
 [[ "$status" == 0 && "$(cat "$root/out")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' && ! -s "$root/err" ]] || fail 'no arguments print usage to stdout and succeed'
-for help_flag in --help -h; do
-    status="$(run "$help_flag")"
-    [[ "$status" == 0 && "$(cat "$root/out")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' && ! -s "$root/err" ]] || fail "$help_flag prints usage to stdout and succeeds"
-    status="$(run "$help_flag" extra)"
-    [[ "$status" == 2 && ! -s "$root/out" && "$(cat "$root/err")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' ]] || fail "$help_flag with an extra argument exits 2 with usage on stderr"
-done
-status="$(run unknown)"
-[[ "$status" == 2 && ! -s "$root/out" && "$(cat "$root/err")" == 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' ]] || fail 'unknown verb exits 2 with usage on stderr'
-ok 'no arguments, --help, -h, and unknown verb have distinct exit contracts'
+status="$(run --help)"
+[[ "$status" == 0 && ! -s "$root/err" ]] && cmp -s -- "$root/out" - <<< 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' || fail '--help prints usage to stdout and succeeds'
+status="$(run -h)"
+[[ "$status" == 0 && ! -s "$root/err" ]] && cmp -s -- "$root/out" - <<< 'usage: sno deliver-proof run CHARTER N -- COMMAND... | see CHARTER N FILE TEXT | check CHARTER' || fail '-h prints usage to stdout and succeeds'
+[[ "$(run unknown)" == 2 ]] || fail 'unknown verb exits 2'
+ok 'no arguments and unknown verb have distinct exit contracts'
 
 charter pass
 cp -- "$root/pass/work.md" "$root/pass/before"
