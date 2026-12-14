@@ -207,6 +207,9 @@ if cmd == "record":
           f"({len(rows)} findings on record)", file=sys.stderr)
 
 elif cmd == "list":
+    for name in args[::2]:
+        if name not in ("--status", "--file", "--severity", "--limit"):
+            print(f"review-findings list: unknown option '{name}'", file=sys.stderr); sys.exit(2)
     rows = load()
     st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
     raw_limit = opt("--limit") or "0"

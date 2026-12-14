@@ -820,6 +820,19 @@ case_findings_bad_limit() {
 }
 check "list rejects invalid limits and --limit 1 prints one finding" case_findings_bad_limit
 
+case_findings_unknown_option() {
+    local store="$ROOT/findings.jsonl" out="$ROOT/unknown.out" err="$ROOT/unknown.err" rc=0
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --staus undecided >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< "review-findings list: unknown option '--staus'"; then
+        printf 'list --staus undecided: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        return 1
+    fi
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --status undecided --limit 1 >"$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 ]]
+}
+check "list rejects an unknown option and --status undecided --limit 1 prints one finding" case_findings_unknown_option
+
 # ---- 17. a ruling sticks, and only settled rulings are replayed, bounded ----
 case_findings_status() {
     local store="$ROOT/findings.jsonl" id out
