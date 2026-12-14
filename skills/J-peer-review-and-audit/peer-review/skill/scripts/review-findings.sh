@@ -163,6 +163,19 @@ if cmd == "record":
     reports = [a for i, a in enumerate(args) if i not in flagged and not a.startswith("--")]
     if not reports:
         print("review-findings record: needs at least one report file", file=sys.stderr); sys.exit(2)
+    # A report that cannot be read is an error, not a review that found nothing:
+    # check every one before the ledger is touched.
+    unreadable = []
+    for report in reports:
+        try:
+            with open(report, encoding="utf-8", errors="replace"):
+                pass
+        except OSError:
+            unreadable.append(report)
+    if unreadable:
+        for report in unreadable:
+            print(f"review-findings record: cannot read {report}", file=sys.stderr)
+        sys.exit(1)
     run, scope, kind = opt("--run", ""), opt("--scope", ""), opt("--kind", "")
     default_date = opt("--date") or datetime.date.today().isoformat()
     lock = Lock(store); lock.__enter__()
