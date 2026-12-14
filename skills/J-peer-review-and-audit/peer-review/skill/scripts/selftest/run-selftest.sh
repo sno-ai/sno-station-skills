@@ -821,6 +821,19 @@ REP
 }
 check "findings are recorded per file; a repeat updates the row, not a new one" case_findings
 
+case_findings_record_unknown_option() {
+    local store="$ROOT/findings-unknown-opt.jsonl" rep="$ROOT/report-opt.md" before="$ROOT/unknown-opt.before"
+    local out="$ROOT/unknown-opt.out" err="$ROOT/unknown-opt.err" rc=0
+    printf -- '- [high] [fix-now] Token is logged (src/a.py:1-2, confidence 0.9)\n' > "$rep"
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --run r0 >/dev/null 2>&1 || return 1
+    cp "$store" "$before"
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --rnu r1 >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$out" ]] && cmp -s - "$err" <<< "review-findings record: unknown option '--rnu'" ||
+        { printf 'record --rnu: expected exit 2, got exit %s\n' "$rc" >&2; return 1; }
+    cmp -s "$before" "$store"
+}
+check "record refuses an unknown option and leaves the findings file untouched" case_findings_record_unknown_option
+
 case_findings_bad_limit() {
     local store="$ROOT/findings.jsonl" out="$ROOT/limit.out" err="$ROOT/limit.err" limit rc failed=0
     for limit in abc -1 1.5; do
