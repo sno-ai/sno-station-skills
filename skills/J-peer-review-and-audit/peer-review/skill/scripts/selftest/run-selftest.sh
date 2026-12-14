@@ -679,6 +679,18 @@ case_receipt_bad_since() {
 }
 check "receipt rejects invalid --since values even without a ledger" case_receipt_bad_since
 
+case_backfill_bad_since() {
+    local sessions="$ROOT/backfill-sessions" out="$ROOT/backfill.out" err="$ROOT/backfill.err" rc=0
+    mkdir -p "$sessions"
+    CODEX_SESSIONS_DIR="$sessions" REVIEW_ARCHIVE_DIR="$ROOT/backfill-archive" \
+        bash "$HERE/../review-backfill.sh" --since yesterday --dry-run >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$out" ]] || { printf 'backfill --since yesterday: expected exit 2, got exit %s\n' "$rc" >&2; return 1; }
+    cmp -s - "$err" <<< 'review-backfill: --since needs YYYY-MM-DD' || return 1
+    CODEX_SESSIONS_DIR="$sessions" REVIEW_ARCHIVE_DIR="$ROOT/backfill-archive" \
+        bash "$HERE/../review-backfill.sh" --since 2026-12-01 --dry-run >/dev/null 2>&1
+}
+check "backfill rejects a --since that is not YYYY-MM-DD" case_backfill_bad_since
+
 case_help() {
     local script="$1" synopsis="$2" flag out failed=0 err="$ROOT/help.err"
     for flag in -h --help; do

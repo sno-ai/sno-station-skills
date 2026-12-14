@@ -23,6 +23,11 @@ dry=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --since)   [ $# -ge 2 ] || { echo "review-backfill: --since needs a date" >&2; exit 2; }
+                   # compared with session dates as text, so only YYYY-MM-DD can mean anything
+                   case "$2" in
+                       [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+                       *) echo "review-backfill: --since needs YYYY-MM-DD" >&2; exit 2 ;;
+                   esac
                    since="$2"; shift 2 ;;
         --dry-run) dry=1; shift ;;
         -h|--help) sed -n '2,/^set -Eeuo pipefail$/p' "$0" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
