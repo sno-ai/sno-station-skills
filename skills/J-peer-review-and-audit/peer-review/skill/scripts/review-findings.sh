@@ -207,23 +207,15 @@ if cmd == "record":
           f"({len(rows)} findings on record)", file=sys.stderr)
 
 elif cmd == "list":
-    st = fl = sv = limit_raw = None
-    i = 0
-    while i < len(args):
-        arg = args[i]
-        if arg in ("--status", "--file", "--severity", "--limit"):
-            if i + 1 >= len(args):
-                print(f"review-findings list: missing value for '{arg}'", file=sys.stderr); sys.exit(2)
-            val = args[i + 1]
-            if arg == "--status": st = val
-            elif arg == "--file": fl = val
-            elif arg == "--severity": sv = val
-            elif arg == "--limit": limit_raw = val
-            i += 2
-        else:
-            print(f"review-findings list: unknown option '{arg}'", file=sys.stderr); sys.exit(2)
+    for name in args[::2]:
+        if name not in ("--status", "--file", "--severity", "--limit"):
+            print(f"review-findings list: unknown option '{name}'", file=sys.stderr); sys.exit(2)
     rows = load()
-    limit = int(limit_raw or "0")
+    st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
+    raw_limit = opt("--limit") or "0"
+    if not raw_limit.isdecimal():
+        print("review-findings list: --limit needs a whole number", file=sys.stderr); sys.exit(2)
+    limit = int(raw_limit)
     if st: rows = [r for r in rows if r.get("status") == st]
     if fl: rows = [r for r in rows if fl in r.get("file", "")]
     if sv: rows = [r for r in rows if r.get("severity") == sv]

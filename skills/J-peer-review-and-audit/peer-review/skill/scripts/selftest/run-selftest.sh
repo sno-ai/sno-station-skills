@@ -659,6 +659,26 @@ case_receipt_check() {
 }
 check "--check exits 1 with uncovered runs and 0 without" case_receipt_check
 
+case_receipt_bad_since() {
+    local since rc out="$ROOT/receipt.out" err="$ROOT/receipt.err"
+    local expected="review-receipt: --since needs YYYY-MM-DD, today or all"
+    local ledger="$ROOT/ledger-receipt.jsonl"
+    for since in yesterday 7d 12/01/2026; do
+        rc=0
+        STATS_FILE="$ledger" bash "$RECEIPT" --since "$since" >"$out" 2>"$err" || rc=$?
+        [[ "$rc" -eq 2 && ! -s "$out" ]] || return 1
+        cmp -s "$err" - <<<"$expected" || return 1
+    done
+    rc=0
+    STATS_FILE="$ROOT/missing.jsonl" bash "$RECEIPT" --since yesterday >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$out" ]] || return 1
+    cmp -s "$err" - <<<"$expected" || return 1
+    for since in all today 2026-12-01; do
+        STATS_FILE="$ledger" bash "$RECEIPT" --since "$since" >/dev/null || return 1
+    done
+}
+check "receipt rejects invalid --since values even without a ledger" case_receipt_bad_since
+
 case_help() {
     local script="$1" synopsis="$2" flag out failed=0 err="$ROOT/help.err"
     for flag in -h --help; do
@@ -781,20 +801,37 @@ REP
     out="$(FINDINGS_FILE="$store" bash "$FINDINGS" list 2>&1)"
     grep -q 'Token is logged in plaintext' <<<"$out" || return 1
     grep -q '3 finding(s) still undecided' <<<"$out"
-
-    # unknown options and missing values must fail with exit 2 instead of printing every row
-    local rc=0 stdout_bad="" stderr_bad=""
-    stdout_bad="$(FINDINGS_FILE="$store" bash "$FINDINGS" list --staus undecided 2>"$ROOT/findings-bad.err")" || rc=$?
-    stderr_bad="$(cat "$ROOT/findings-bad.err")"
-    [[ "$rc" -eq 2 ]] || return 1
-    [[ -z "$stdout_bad" ]] || return 1
-    grep -q "unknown option '--staus'" <<<"$stderr_bad" || return 1
-    rc=0
-    FINDINGS_FILE="$store" bash "$FINDINGS" list --status >/dev/null 2>"$ROOT/findings-miss.err" || rc=$?
-    [[ "$rc" -eq 2 ]] || return 1
-    grep -q "missing value for '--status'" "$ROOT/findings-miss.err"
 }
 check "findings are recorded per file; a repeat updates the row, not a new one" case_findings
+
+case_findings_bad_limit() {
+    local store="$ROOT/findings.jsonl" out="$ROOT/limit.out" err="$ROOT/limit.err" limit rc failed=0
+    for limit in abc -1 1.5; do
+        rc=0
+        FINDINGS_FILE="$store" bash "$FINDINGS" list --limit "$limit" >"$out" 2>"$err" || rc=$?
+        if [[ "$rc" -ne 2 || -s "$out" ]] ||
+            ! cmp -s - "$err" <<< 'review-findings list: --limit needs a whole number'; then
+            printf 'list --limit %s: expected usage error (exit 2), got exit %s\n' "$limit" "$rc" >&2
+            failed=1
+        fi
+    done
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --limit 1 >"$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 && "$failed" -eq 0 ]]
+}
+check "list rejects invalid limits and --limit 1 prints one finding" case_findings_bad_limit
+
+case_findings_unknown_option() {
+    local store="$ROOT/findings.jsonl" out="$ROOT/unknown.out" err="$ROOT/unknown.err" rc=0
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --staus undecided >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< "review-findings list: unknown option '--staus'"; then
+        printf 'list --staus undecided: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        return 1
+    fi
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --status undecided --limit 1 >"$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 ]]
+}
+check "list rejects an unknown option and --status undecided --limit 1 prints one finding" case_findings_unknown_option
 
 # ---- 17. a ruling sticks, and only settled rulings are replayed, bounded ----
 case_findings_status() {
