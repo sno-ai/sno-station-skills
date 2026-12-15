@@ -161,6 +161,8 @@ if cmd == "record":
     for i, name in enumerate(args):
         if i not in flagged and name.startswith("--") and name not in ("--run", "--scope", "--kind", "--date"):
             print(f"review-findings record: unknown option '{name}'", file=sys.stderr); sys.exit(2)
+    if "--date" in args and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', opt("--date") or ""):
+        print("review-findings record: --date needs YYYY-MM-DD", file=sys.stderr); sys.exit(2)
     reports = [a for i, a in enumerate(args) if i not in flagged and not a.startswith("--")]
     if not reports:
         print("review-findings record: needs at least one report file", file=sys.stderr); sys.exit(2)

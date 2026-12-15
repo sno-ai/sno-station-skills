@@ -935,6 +935,27 @@ case_findings_record_unreadable() {
 }
 check "record refuses an unreadable report without changing findings and accepts a clean report" case_findings_record_unreadable
 
+case_findings_record_bad_date() {
+    local store="$ROOT/findings-date.jsonl" rep="$ROOT/date.md" out="$ROOT/date.out" err="$ROOT/date.err" date rc
+    printf '%s\n' '- [high] Token is logged (src/a.py:1-2, confidence 0.9)' > "$rep" || return 1
+    for date in yesterday 2026-12 12/15/2026 ""; do
+        rc=0
+        FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --date "$date" >"$out" 2>"$err" || rc=$?
+        if [[ "$rc" -ne 2 || -s "$out" ]] ||
+            ! cmp -s - "$err" <<< 'review-findings record: --date needs YYYY-MM-DD'; then
+            printf 'record --date "%s": expected usage error (exit 2), got exit %s\n' "$date" "$rc" >&2
+            return 1
+        fi
+        [[ ! -s "$store" ]] || return 1
+    done
+    rc=0
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --date >"$out" 2>"$err" || rc=$?
+    [[ "$rc" -eq 2 && ! -s "$store" ]] || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --date 2026-12-14 >/dev/null 2>&1 || return 1
+    grep -q '"first_seen": "2026-12-14"' "$store"
+}
+check "record refuses a --date that is not YYYY-MM-DD without writing, and stores a real one" case_findings_record_bad_date
+
 # ---- 17. a ruling sticks, and only settled rulings are replayed, bounded ----
 case_findings_status() {
     local store="$ROOT/findings.jsonl" id out
