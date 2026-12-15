@@ -124,10 +124,8 @@ def norm(title):
 
 def parse(report_path):
     out = []
-    try:
-        text = open(report_path, encoding="utf-8", errors="replace").read()
-    except OSError:
-        return out
+    with open(report_path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
     for line in text.splitlines():
         m = HEAD.match(line.strip())
         if not m:
@@ -163,6 +161,14 @@ if cmd == "record":
     reports = [a for i, a in enumerate(args) if i not in flagged and not a.startswith("--")]
     if not reports:
         print("review-findings record: needs at least one report file", file=sys.stderr); sys.exit(2)
+    parsed = []
+    for report in reports:
+        try:
+            parsed.append((report, parse(report)))
+        except OSError:
+            print(f"review-findings record: cannot read {report}", file=sys.stderr)
+    if len(parsed) != len(reports):
+        sys.exit(1)
     run, scope, kind = opt("--run", ""), opt("--scope", ""), opt("--kind", "")
     default_date = opt("--date") or datetime.date.today().isoformat()
     lock = Lock(store); lock.__enter__()
@@ -170,14 +176,14 @@ if cmd == "record":
     by_id = {r["id"]: r for r in rows}
     order = {"low": 0, "medium": 1, "high": 2, "critical": 3}
     added = updated = 0
-    for report in reports:
+    for report, findings in parsed:
         # A backfilled report is dated by its own archive folder, not by today,
         # or every recovered finding would claim it was first seen at recovery.
         day = default_date
         parent = os.path.basename(os.path.dirname(os.path.abspath(report)))
         if re.fullmatch(r'\d{4}-\d{2}-\d{2}', parent):
             day = parent
-        for f in parse(report):
+        for f in findings:
             fid = hashlib.sha1(f"{f['file']}|{norm(f['title'])}".encode()).hexdigest()[:12]
             if fid in by_id:
                 r = by_id[fid]
