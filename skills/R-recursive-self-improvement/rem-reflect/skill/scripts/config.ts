@@ -85,7 +85,7 @@ export function stationCell(id: 'R2' | 'R3' | 'R4' | 'R5', env: NodeJS.ProcessEn
   const file = readStationSettings(env);
   const mode = file.mode;
   const row = isObject(file.modelCalls) ? file.modelCalls[id] : undefined;
-  if (id === 'R5' && row === undefined) return mode === 'local-first' ? 'host' : 'off';
+  if (id === 'R5' && row === undefined) return mode === 'rem-enhanced' ? 'off' : 'host';
   if (!isObject(row)) return fail(`modelCalls.${id} is missing`);
   const cell = row[mode];
   if (cell !== 'off' && cell !== 'host' && cell !== 'sno-gpu') return fail(`modelCalls.${id}.${mode} is not off, host or sno-gpu`);

@@ -46,15 +46,13 @@ export function tmp(prefix: string): string {
   return makeTempDir(`remtest-${prefix}-`);
 }
 
-// A Sno Station settings file with this skill's three rows, shaped like the shipped defaults: R2 labels
-// on the host, R3 and R4 go to the Sno cloud, all off under local-first. Tests read a disposable profile
-// root through SNO_PROFILE_DIR, never this machine's ~/.sno.
+// Shipped defaults in a disposable profile, never this machine's ~/.sno.
 export function stationSettings(mode = 'agent-native', rows: Record<string, Record<string, string>> = {}): string {
   return JSON.stringify({ mode, modelCalls: {
     R2: { 'local-first': 'off', 'agent-native': 'host', 'rem-enhanced': 'host' },
-    R3: { 'local-first': 'off', 'agent-native': 'sno-gpu', 'rem-enhanced': 'sno-gpu' },
-    R4: { 'local-first': 'off', 'agent-native': 'sno-gpu', 'rem-enhanced': 'sno-gpu' },
-    R5: { 'local-first': 'host', 'agent-native': 'off', 'rem-enhanced': 'off' },
+    R3: { 'local-first': 'off', 'agent-native': 'off', 'rem-enhanced': 'sno-gpu' },
+    R4: { 'local-first': 'off', 'agent-native': 'off', 'rem-enhanced': 'sno-gpu' },
+    R5: { 'local-first': 'host', 'agent-native': 'host', 'rem-enhanced': 'off' },
     ...rows,
   } });
 }
@@ -63,7 +61,10 @@ export function writeStationSettings(mode = 'agent-native', rows: Record<string,
   writeFileSync(join(profile, 'settings.json'), stationSettings(mode, rows));
   return profile;
 }
-if (!process.env.REM_SELFTEST) process.env.SNO_PROFILE_DIR = writeStationSettings();
+// Tests without their own profile exercise an existing install with cloud upload and recall enabled.
+if (!process.env.REM_SELFTEST) process.env.SNO_PROFILE_DIR = writeStationSettings('agent-native', {
+  R3: { 'agent-native': 'sno-gpu' }, R4: { 'agent-native': 'sno-gpu' }, R5: { 'agent-native': 'off' },
+});
 
 export const DAY = 86_400_000;
 

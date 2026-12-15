@@ -28,18 +28,22 @@ export function reflect(store: string, config: Config, runId: string, backend: B
   const pool = eligibleTraces(traces, now.getTime());
   const labels = readLabels(store);
   const eligible = Object.values(pool.halves).flat();
-  // The mode controls sharing; sno rem enforces consent itself. R2 still selects the local labeler.
+  // R3 selects upload; sno rem enforces consent. R2 labels only before an upload.
   let mode: ReturnType<typeof readStationSettings>['mode'] | undefined;
   let reason = '';
+  let upload = false;
   let labelerOn = false;
-  try { mode = readStationSettings().mode; labelerOn = stationCell('R2') === 'host'; }
-  catch (error) {
+  try {
+    mode = readStationSettings().mode;
+    const cell = stationCell('R3');
+    upload = cell === 'sno-gpu';
+    if (upload) labelerOn = stationCell('R2') === 'host';
+    else reason = mode === 'local-first' ? 'local-first mode' : `R3 is ${cell} under ${mode}`;
+  } catch (error) {
     if (!(error instanceof SettingsUnavailable)) throw error;
     reason = error.message;
   }
-  const upload = mode === 'agent-native' || mode === 'rem-enhanced';
   const enhanced = mode === 'rem-enhanced';
-  if (mode === 'local-first') reason = 'local-first mode';
   log.push(`R2 labeling ${upload && labelerOn ? 'runs' : 'off'}; R3 upload ${upload ? 'sends' : `skipped: ${reason}`}`);
   if (eligible.length && upload) {
     const result = labelHalf(store, runId, null, null, eligible, backend, log, traces, labelerOn);
@@ -72,8 +76,8 @@ export function reflect(store: string, config: Config, runId: string, backend: B
   }
 
   if (!upload) {
-    // Local First still does the nightly work: each chosen session's own CLI writes lessons and a reminder proposal here.
-    const local = mode === 'local-first' ? writeLocally(store, config, runId, retained, backend, log, now) : undefined;
+    // The local writer checks R5 before asking each session's own CLI.
+    const local = mode ? writeLocally(store, config, runId, retained, backend, log, now) : undefined;
     const lessons = readLessons(store).filter(lesson => lesson.status === 'candidate' && lesson.listed === true);
     const proposals = readLedger(store).filter(row => row.type === 'proposal' && row.verdict === 'pending');
     observe('rsi.proposal', { level: 'user', proposal_count: local?.proposals ?? 0, skills_touched: local?.proposals ?? 0 },

@@ -7,7 +7,7 @@ import { readState } from './store.ts';
 import { FixtureBackend, fixtureConfig, makeStore, tmp, writeStationSettings,
   writeCodexSession, codexMeta, codexUser, codexAssistant } from './test-helpers.ts';
 
-test('daily sharing follows mode, only enhanced reports cloud judgments, and rejected sends preserve the local report', t => {
+test('with uploads enabled only enhanced reports cloud judgments, and rejected sends preserve the local report', t => {
   const bin = tmp('sno-cloud-day');
   const executable = join(bin, 'sno');
   writeFileSync(executable, [
@@ -37,7 +37,7 @@ test('daily sharing follows mode, only enhanced reports cloud judgments, and rej
   let nativeReport = '';
   for (const mode of ['agent-native', 'rem-enhanced', 'local-first']) {
     for (const outcome of ['success', 'off', 'metadata-only', 'outage']) {
-      process.env.SNO_PROFILE_DIR = writeStationSettings(mode);
+      process.env.SNO_PROFILE_DIR = writeStationSettings(mode, mode === 'agent-native' ? { R3: { 'agent-native': 'sno-gpu' } } : {});
       process.env.REM_TEST_CONSENT = outcome === 'off' || outcome === 'metadata-only' ? outcome : 'full';
       process.env.REM_TEST_FAIL = outcome === 'outage' ? '1' : '0';
       const store = makeStore(config);
@@ -94,7 +94,7 @@ fs.writeFileSync(process.env.REM_REQUEST_CAPTURE, JSON.stringify(batch));
 console.log(JSON.stringify({schema_version:1,run_id:batch.run_id,history_acknowledged:true,history_links:[],halves:[]}));
 `, { mode: 0o755 });
   const before = { PATH: process.env.PATH, SNO_PROFILE_DIR: process.env.SNO_PROFILE_DIR, REM_REQUEST_CAPTURE: process.env.REM_REQUEST_CAPTURE };
-  Object.assign(process.env, { PATH: `${bin}:${process.env.PATH ?? ''}`, SNO_PROFILE_DIR: writeStationSettings('agent-native'), REM_REQUEST_CAPTURE: capture });
+  Object.assign(process.env, { PATH: `${bin}:${process.env.PATH ?? ''}`, SNO_PROFILE_DIR: writeStationSettings('rem-enhanced'), REM_REQUEST_CAPTURE: capture });
   t.after(() => { for (const [key, value] of Object.entries(before)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
   const store = makeStore(fixtureConfig());
   const result = run(store, new Date('2026-09-21T00:00:00Z'), 'u', new FixtureBackend());
