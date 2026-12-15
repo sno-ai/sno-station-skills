@@ -20,6 +20,8 @@ requires:
 
 This skill is self-contained: the trigger and the three artifacts.
 
+When the approved plan names agent-qa, use the optional [agent-qa repository binding recipe](references/agent-qa/README.md). It supplements this contract; it does not auto-trigger the skill, install a dependency, or replace the live preflight.
+
 Terms: the **owner** is whoever owns the work, usually the user; a **row** is one acceptance check in the test plan; a **journey** is one end-to-end scenario made of rows; a **red** is a row that failed or gave no answer; the **suite** is all the rows of a journey.
 
 **Each repository binds this locally.** A repo-level `e2e-environment-preflight` names its own systems, its
