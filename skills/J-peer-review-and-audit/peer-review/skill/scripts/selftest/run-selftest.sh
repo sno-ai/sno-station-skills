@@ -919,6 +919,19 @@ for l in open(sys.argv[1]):
 }
 check "a ruling sticks and only settled rulings are replayed to a later review" case_findings_status
 
+case_findings_prior_no_file() {
+    local store="$ROOT/findings-prior.jsonl" out="$ROOT/prior.out" err="$ROOT/prior.err" rc=0
+    FINDINGS_FILE="$store" bash "$FINDINGS" prior >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< 'review-findings prior: needs at least one file'; then
+        printf 'prior without a file: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        return 1
+    fi
+    FINDINGS_FILE="$store" bash "$FINDINGS" prior src/none.ts >"$out" || return 1
+    [[ ! -s "$out" ]]
+}
+check "prior requires a file and prints nothing for a file with no ruling" case_findings_prior_no_file
+
 # ---- 18. a successful review files its own findings, unprompted -------------
 case_findings_wired() {
     local store="$ROOT/findings-wired.jsonl"

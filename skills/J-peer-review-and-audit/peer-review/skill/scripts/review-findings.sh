@@ -269,6 +269,8 @@ elif cmd == "prior":
     # only rulings a reviewer should not re-litigate are worth the bytes.
     MAX_ROWS, MAX_CHARS = 40, 4000
     want = [a for a in args if not a.startswith("--")]
+    if not want:
+        print("review-findings prior: needs at least one file", file=sys.stderr); sys.exit(2)
     rows = [r for r in load()
             if r.get("status") in ("rejected", "superseded")
             and any(r.get("file", "") == w or os.path.basename(r.get("file", "")) == os.path.basename(w)
