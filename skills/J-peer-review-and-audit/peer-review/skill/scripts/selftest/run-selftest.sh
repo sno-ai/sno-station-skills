@@ -971,6 +971,24 @@ case_findings_prior_no_file() {
 }
 check "prior requires a file and prints nothing for a file with no ruling" case_findings_prior_no_file
 
+case_findings_set_empty_prefix() {
+    local store="$ROOT/findings-set-empty.jsonl" rep="$ROOT/set-empty.md" out="$ROOT/set-empty.out" err="$ROOT/set-empty.err" rc=0
+    printf '%s\n' '- [high] Token is logged (src/a.py:1-2)' > "$rep" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
+    cp -- "$store" "$store.before" || return 1
+
+    FINDINGS_FILE="$store" bash "$FINDINGS" set "" accepted >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< 'review-findings set: needs <id-prefix> <status> [note]'; then
+        printf 'set "" accepted: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        return 1
+    fi
+    cmp -s "$store" "$store.before" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" set "$(head -c 6 <<< "$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["id"])' "$store")")" accepted >/dev/null 2>&1 || return 1
+    grep -q '"status": "accepted"' "$store"
+}
+check "set refuses an empty id prefix without changing findings, and a real prefix still rules" case_findings_set_empty_prefix
+
 # ---- 18. a successful review files its own findings, unprompted -------------
 case_findings_wired() {
     local store="$ROOT/findings-wired.jsonl"
