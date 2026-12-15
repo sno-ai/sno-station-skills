@@ -92,6 +92,14 @@ check "no script name is a usage error" exits_with 2
 check "an unknown flag is a usage error" exits_with 2 victim.sh --nope
 check "--arg with no value is a usage error" exits_with 2 victim.sh --arg
 check "--help exits 0" run_check --help
+first_option_refused() { # $1 first argument: exit 2, nothing on stdout, the message first on stderr
+  local out err rc=0
+  out="$(bash "$CHECK" "$1" 2>"$root/first-option.err")" || rc=$?
+  err="$(head -n 1 "$root/first-option.err")"
+  [ "$rc" = 2 ] && [ -z "$out" ] && [ "$err" = "script-running.sh: unknown argument $1" ]
+}
+check "an unknown first option is a usage error with a message, not NOT RUNNING" first_option_refused --bogus
+check "--arg as the first argument is a usage error too" first_option_refused --arg
 
 # 9. the checker never counts itself, even when it is the script being asked about
 check "the checker does not match its own process" exits_with 1 script-running.sh

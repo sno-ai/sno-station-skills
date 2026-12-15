@@ -43,6 +43,14 @@ case "${1:-}" in
   -h|--help) usage; exit 0 ;;
 esac
 
+case "${1:-}" in
+  -*)
+    printf 'script-running.sh: unknown argument %q\n' "$1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
 TARGET="${1:-}"
 if [ -z "$TARGET" ]; then
   printf 'script-running.sh: no script name given; nothing can be checked\n' >&2
