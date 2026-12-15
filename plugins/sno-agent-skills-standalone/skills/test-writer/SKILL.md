@@ -97,3 +97,4 @@ require an edit lease before writing a test.
 ## Optional code references
 
 - For eval and simulation implementations, read `references/eval-sim-patterns.md`.
+- For retry or lost-acknowledgement behavior, see the optional `references/lost-reply-lab/README.md` fixture.
