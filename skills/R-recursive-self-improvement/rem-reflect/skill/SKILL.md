@@ -13,30 +13,31 @@ requires:
 
 # Self Learning
 
-> **Before you use it.** Sno Station sets the sharing level when it installs, by mode: `full` for `agent-native` and
-> `rem-enhanced`, `metadata-only` for `local-first`; it never overwrites a choice you already made. At `full`, this tool sends
+> **Before you use it.** Sno Station sets the sharing level when it installs, by mode: `full` for `rem-enhanced` and
+> `metadata-only` (usage counts only) for `agent-native` and `local-first`. It preserves existing choices. With nightly uploads enabled and consent set to `full`, this tool sends
 > the text of your Claude Code, Codex, Hermes, OpenClaw, Cursor, Gemini, Grok and OpenCode sessions and every installed skill to Sno's cloud. It uses your
-> Claude, Codex and OpenCode logins in place and copies the Cursor, Gemini CLI and Grok logins into their isolated homes to label sessions. In `local-first` nothing is sent to Sno, but the
-> text of a few sessions a night still goes to each session's own agent account when this tool asks it for lessons; Hermes and OpenClaw use their own login without a credential copy.
+> Claude, Codex and OpenCode logins in place and copies the Cursor, Gemini CLI and Grok logins into their isolated homes to label sessions. By default, `agent-native` and `local-first` keep session text, prompts and skills out of Sno's cloud.
+> Each night, Self Learning asks each selected session's own CLI for lessons using its agent account; Hermes and OpenClaw use their own login without a credential copy.
 > "What a run reads, copies and uploads" below lists everything.
 > Turn uploading off at any time with `sno station consent off`.
 
 Self Learning (`rem-reflect`) reads this machine's Claude Code, Codex, Hermes, OpenClaw, Cursor, Gemini, Grok and OpenCode sessions once a day. When the Sno Station
-settings select `agent-native` or `rem-enhanced`, each session's own CLI (on the
-host's default model) conservatively decides keep/drop and labels its outcome. Each completed run
+settings enable nightly uploads (`R3` set to `sno-gpu`), each session's own CLI (on the
+host's default model) conservatively decides keep/drop and labels its outcome. Each such run
 is sent through `sno rem judge`; that command permits session and skill uploads only at full consent.
 Only `rem-enhanced` uses the returned judgments, experience pages, skill proposals and lessons
-in its report and local store. `agent-native` keeps its local report and saves returned links
-for delivering later user verdicts. `local-first` sends nothing: each night it asks the session's own CLI
+in its report and local store. Existing `agent-native` installs with uploads enabled keep the local report and save returned links
+for delivering later user verdicts. By default, `agent-native` and `local-first` run Self Learning locally.
+Each night, Self Learning asks the session's own CLI
 about the few sessions with the most failures and owner corrections, and stores the lessons and at most one
 skill reminder per harness that it can quote verbatim from the session, for you to accept or reject.
 Local adoption still waits for the owner (here, you: the person who owns the machine and its skills).
 When the weekly allowance is used up, Self Learning uses your own agent's model until it resets,
 even when `R5` is off for the upload mode. Its report gives the reset time in your configured time zone
 and tells an unlinked computer how to link. Session versions already learned locally leave every unanswered
-cloud request, and later requests leave those versions out; new versions and other sessions remain eligible. Each night tries the cloud first.
+cloud request, and later requests leave those versions out; new versions and other sessions remain eligible. Only runs with nightly uploads enabled try the cloud first.
 
-**What a run reads, copies and uploads.** A run reads Grok's `$GROK_HOME/agent-host/projects/*/agent-transcripts` (home defaults to `~/.grok`), OpenCode's `opencode.db` under `$XDG_DATA_HOME/opencode` (data defaults to `~/.local/share`), `~/.claude/projects`, `~/.codex/sessions`, `~/.cursor/projects/*/agent-transcripts`, Gemini's `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl` (Antigravity CLI) and `~/.gemini/tmp/*/chats/session-*.jsonl` (Gemini CLI), Hermes's `state.db` read-only via `python3`, and OpenClaw's `sessions list --json` and `export-trajectory` events (seven days on first run, then continuing; sessions must be quiet for thirty minutes). It skips the Hermes, Gemini, Grok and OpenCode first-user-message `[sno-oneshot]` marker and OpenClaw's `:explicit:sno-oneshot-` keys. It reads Claude's `history.jsonl`, the repository the Sno Cursor and Gemini hooks recorded for each conversation (`~/.sno/cursor/conversations/`, `~/.sno/gemini/conversations/`; a conversation with no record is kept without a project), each session's git `origin`, and installed `SKILL.md` files under `~/.claude/skills`, `~/.codex/skills`, `~/.hermes/skills` and `~/.openclaw/skills`; `HERMES_HOME` and `OPENCLAW_STATE_DIR` override the new homes. Accepted changes use those same installed roots. Locally redacted copies stay in `~/.sno/experience` (or `$REM_REFLECT_STORE`). Claude and Codex turns run `claude -p` and `codex exec` on your existing login in place, with your settings, hooks, plugins and MCP servers left out and no session saved; a Claude or Codex login is never copied, because a copied login that renews signs the original out. Hermes and OpenClaw use their own login and HOME. Their labeling and lesson calls are marked Station one-shots and limited to 280 seconds. For Cursor it copies `~/.config/cursor/auth.json` on Linux, or links the login keychains on macOS, into `<store>/.loop-home/cursor`, which Cursor runs use as their home so none of your Cursor hooks fire. Cursor labeling turns send the rendered session to your own Cursor account. Gemini labeling turns run read-only (plan mode) on your own Google login, marked as Station one-shots: with `agy` installed they run Antigravity CLI, which has no separate home, so these runs are kept among your Antigravity conversations; otherwise Gemini CLI runs with `GEMINI_CLI_HOME` at `<store>/.loop-home/gemini`, which holds copies of `gemini-credentials.json`, `google_accounts.json`, `installation_id` and your `settings.json` without its hooks. Grok labeling uses a throwaway home and reads a prompt file in plan mode. OpenCode labeling reads stdin from an empty folder through a standalone service with tools denied and an explicit model. It isolates config while using your OpenCode database and login in place, and saves a marked one-shot session there. Only `agent-native` or `rem-enhanced` at consent `full` uploads kept session text, tool-call targets/errors, project ids and complete installed skill bodies to Sno. Secret redaction is best effort. `off` or `metadata-only` uploads none of it. Installation selects `metadata-only` for `local-first`, `full` otherwise, without overwriting an existing choice; change it with `sno station consent off|metadata-only|full`.
+**What a run reads, copies and uploads.** A run reads Grok's `$GROK_HOME/agent-host/projects/*/agent-transcripts` (home defaults to `~/.grok`), OpenCode's `opencode.db` under `$XDG_DATA_HOME/opencode` (data defaults to `~/.local/share`), `~/.claude/projects`, `~/.codex/sessions`, `~/.cursor/projects/*/agent-transcripts`, Gemini's `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl` (Antigravity CLI) and `~/.gemini/tmp/*/chats/session-*.jsonl` (Gemini CLI), Hermes's `state.db` read-only via `python3`, and OpenClaw's `sessions list --json` and `export-trajectory` events (seven days on first run, then continuing; sessions must be quiet for thirty minutes). It skips the Hermes, Gemini, Grok and OpenCode first-user-message `[sno-oneshot]` marker and OpenClaw's `:explicit:sno-oneshot-` keys. It reads Claude's `history.jsonl`, the repository the Sno Cursor and Gemini hooks recorded for each conversation (`~/.sno/cursor/conversations/`, `~/.sno/gemini/conversations/`; a conversation with no record is kept without a project), each session's git `origin`, and installed `SKILL.md` files under `~/.claude/skills`, `~/.codex/skills`, `~/.hermes/skills` and `~/.openclaw/skills`; `HERMES_HOME` and `OPENCLAW_STATE_DIR` override the new homes. Accepted changes use those same installed roots. Locally redacted copies stay in `~/.sno/experience` (or `$REM_REFLECT_STORE`). Claude and Codex turns run `claude -p` and `codex exec` on your existing login in place, with your settings, hooks, plugins and MCP servers left out and no session saved; a Claude or Codex login is never copied, because a copied login that renews signs the original out. Hermes and OpenClaw use their own login and HOME. Their labeling and lesson calls are marked Station one-shots and limited to 280 seconds. For Cursor it copies `~/.config/cursor/auth.json` on Linux, or links the login keychains on macOS, into `<store>/.loop-home/cursor`, which Cursor runs use as their home so none of your Cursor hooks fire. Cursor labeling turns send the rendered session to your own Cursor account. Gemini labeling turns run read-only (plan mode) on your own Google login, marked as Station one-shots: with `agy` installed they run Antigravity CLI, which has no separate home, so these runs are kept among your Antigravity conversations; otherwise Gemini CLI runs with `GEMINI_CLI_HOME` at `<store>/.loop-home/gemini`, which holds copies of `gemini-credentials.json`, `google_accounts.json`, `installation_id` and your `settings.json` without its hooks. Grok labeling uses a throwaway home and reads a prompt file in plan mode. OpenCode labeling reads stdin from an empty folder through a standalone service with tools denied and an explicit model. It isolates config while using your OpenCode database and login in place, and saves a marked one-shot session there. Only a run with `R3` set to `sno-gpu` and consent `full` uploads kept session text, tool-call targets/errors, project ids and complete installed skill bodies to Sno. Secret redaction is best effort. `off` or `metadata-only` uploads none of it. Installation selects `metadata-only` for `agent-native` and `local-first`, `full` for `rem-enhanced`, without overwriting an existing choice; change it with `sno station consent off|metadata-only|full`.
 
 The program is TypeScript run directly by Node; it needs Node 22.6 or newer on PATH as
 `node`, the `sno` CLI from Sno Station, the session's own Claude Code, Codex, Hermes, OpenClaw, Cursor (`cursor-agent`), Gemini (`agy`, else `gemini`), Grok or OpenCode CLI, and `python3` for Hermes and OpenCode database reads. The `sno heartbeat`
@@ -70,13 +71,13 @@ call must satisfy the shared Sno GPU request contract in the skill library's `sk
 
 ## Commands
 
-- `sno rem-reflect run` — harvest recent session versions and, in `agent-native` or `rem-enhanced`,
+- `sno rem-reflect run` — harvest recent session versions and, when `R3` is `sno-gpu`,
   persist one conservative local decision per session and send the completed run through
   `sno rem judge`. That command rejects session and skill uploads unless consent is full.
   Only `rem-enhanced` writes returned cited pages, eligible lessons and warranted skill proposals
   into the local store and uses their judgments in the report. `agent-native` keeps the local
-  report. `local-first` uploads nothing; for up to three sessions per harness a night it asks that session's own
-  CLI for one lesson and stores each answer whose quotes occur verbatim in the session as a page, a listed lesson
+  report. By default, `agent-native` and `local-first` skip uploads and ask each session's own
+  CLI for one lesson for up to three sessions per harness each night. The run stores each answer whose quotes occur verbatim in the session as a page, a listed lesson
   and, for a lapse in using an installed skill it read, one staged reminder proposal; the report lists them with
   their accept commands, and each session version is asked about once; a session that grows can be asked again. A missing settings file finishes a no-upload day
   naming the reason.
@@ -150,11 +151,10 @@ Set these up once. The program never edits these files itself, except `~/.cursor
 - **Allow the recall detail command.** Permit `sno rem-reflect lesson` in the harness so a session can
   read a listed lesson in full from the recall index.
 - **Check the Sno Station settings.** `sno setup` writes `~/.sno/settings.json` (or
-  `$SNO_PROFILE_DIR/settings.json`). Its current `mode` controls daily sharing. The `modelCalls` rows select local labeling
-  and first-prompt lookup. `R5` runs Local First lesson generation on the host and is off in the other modes, except when the weekly allowance is used up; the published older table without R5 uses that same default. Its prompt is served by `sno skills rem-reflect-local-writer` from the CLI binary, not a public skill file: `R2` labels sessions on each session's own CLI with the host's default model, `R3`
-  names the nightly upload and `R4` the first-prompt lookup. Daily runs and verdicts share by
-  `mode`: both `agent-native` and `rem-enhanced` call the Sno cloud through `sno rem`; those commands
-  enforce full consent. Only `rem-enhanced` uses the cloud judgments. `R4` still needs its cell
+  `$SNO_PROFILE_DIR/settings.json`). The `modelCalls` rows for the current `mode` control labeling, uploads, first-prompt lookup
+  and local learning. When uploads are disabled, `R5` set to `host` runs local learning. If `R5` is missing, it defaults to `host` for `agent-native` and `local-first` and `off` for `rem-enhanced`. Its prompt is served by `sno skills rem-reflect-local-writer` from the CLI binary, not a public skill file: `R2` labels sessions on each session's own CLI with the host's default model, `R3`
+  enables nightly uploads only at `sno-gpu` and `R4` controls first-prompt lookup. Both default to `off` in `agent-native` and `local-first`.
+  Linked verdicts still follow `mode` in `agent-native` and `rem-enhanced`. The `sno rem` commands enforce full consent. Only `rem-enhanced` uses the cloud judgments. `R4` still needs its cell
   to be `sno-gpu` and consent `full`. With `R2` off, sessions upload with an unknown local outcome.
   A missing settings file sends nothing and names the file; there is no default mode.
 - **Control upload.** `sno station consent` shows the local choice. Only `full`

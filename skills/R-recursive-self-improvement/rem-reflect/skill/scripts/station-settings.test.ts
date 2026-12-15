@@ -71,8 +71,8 @@ test('local-first labels nothing, uploads nothing and says why', t => {
   assert.match(readFileSync(join(store, 'staging', readdirSync(join(store, 'staging'))[0], 'run.log'), 'utf8'), /R2 labeling off; R3 upload skipped: local-first mode/);
 });
 
-test('agent-native at full consent labels on its own CLI and uploads the labeled session', t => {
-  const { store, result, labeler } = nightRun(t, 'agent-native');
+test('agent-native with R3 sno-gpu at full consent labels on its own CLI and uploads the labeled session', t => {
+  const { store, result, labeler } = nightRun(t, 'agent-native', { R3: { 'agent-native': 'sno-gpu' } });
   assert.equal(result.code, 0, result.lines.join('\n'));
   assert.equal(labeler, 1);
   assert.ok(stagingFile(store, 'cloud-request.json'), 'the session went to the cloud');
@@ -83,7 +83,7 @@ test('agent-native at full consent labels on its own CLI and uploads the labeled
 test('below full consent the CLI rejection leaves local labeling and the day successful', async t => {
   for (const mode of ['agent-native', 'rem-enhanced']) {
     await t.test(mode, sub => {
-      const { store, labeler, result } = nightRun(sub, mode, {}, { REM_TEST_CONSENT: 'metadata-only' });
+      const { store, labeler, result } = nightRun(sub, mode, { R3: { [mode]: 'sno-gpu' } }, { REM_TEST_CONSENT: 'metadata-only' });
       assert.equal(result.code, 0);
       assert.equal(labeler, 1, 'local labeler still runs');
       assert.ok(stagingFile(store, 'cloud-request.json'), 'request retained after CLI rejects consent');
@@ -92,14 +92,25 @@ test('below full consent the CLI rejection leaves local labeling and the day suc
   }
 });
 
-test('the mode controls sharing even when the old upload cell is off', t => {
-  const { store, labeler } = nightRun(t, 'agent-native', { R3: { 'local-first': 'off', 'agent-native': 'off', 'rem-enhanced': 'off' } });
-  assert.equal(labeler, 1);
-  assert.ok(stagingFile(store, 'cloud-request.json'));
+test('agent-native asks the session CLI for a lesson without a cloud request by default', t => {
+  const { store, backend, result } = nightRun(t, 'agent-native');
+  assert.equal(result.code, 0, result.lines.join('\n'));
+  assert.equal(stagingFile(store, 'cloud-request.json'), undefined);
+  assert.deepEqual(backend.calls.map(call => [call.kind, call.cli]), [['writer', 'codex']]);
+  const report = readFileSync(join(store, 'staging', '20260908-0000', 'REPORT.md'), 'utf8');
+  assert.match(report, /Uploaded: 0\nNo-upload: .*\nLocal sessions asked: 1/);
+});
+
+test('missing R5 defaults to host for agent-native and local-first only', () => {
+  for (const [mode, expected] of [['agent-native', 'host'], ['local-first', 'host'], ['rem-enhanced', 'off']]) {
+    const profile = tmp('no-r5');
+    writeFileSync(join(profile, 'settings.json'), JSON.stringify({ mode, modelCalls: {} }));
+    assert.equal(stationCell('R5', { SNO_PROFILE_DIR: profile }), expected);
+  }
 });
 
 test('with the labeling cell off the session still uploads, kept with an unknown outcome and no CLI turn', t => {
-  const { store, result, labeler } = nightRun(t, 'agent-native', { R2: { 'local-first': 'off', 'agent-native': 'off', 'rem-enhanced': 'off' } });
+  const { store, result, labeler } = nightRun(t, 'agent-native', { R2: { 'agent-native': 'off' }, R3: { 'agent-native': 'sno-gpu' } });
   assert.equal(result.code, 0, result.lines.join('\n'));
   assert.equal(labeler, 0);
   const sent = stagingFile(store, 'cloud-request.json');
@@ -125,7 +136,7 @@ test('a missing settings file runs no model, uploads nothing and the report name
 });
 
 test('a session whose CLI fails its health check is kept unlabeled without any labeler turn', t => {
-  useEnv(t, { SNO_PROFILE_DIR: writeStationSettings('agent-native') });
+  useEnv(t, { SNO_PROFILE_DIR: writeStationSettings('agent-native', { R3: { 'agent-native': 'sno-gpu' } }) });
   const config = cfg();
   const store = makeStore(config);
   codexTrace(config);
@@ -139,7 +150,7 @@ test('a session whose CLI fails its health check is kept unlabeled without any l
 });
 
 test('a long session is labeled in bounded windows around its owner messages', t => {
-  useEnv(t, { SNO_PROFILE_DIR: writeStationSettings('agent-native') });
+  useEnv(t, { SNO_PROFILE_DIR: writeStationSettings('agent-native', { R3: { 'agent-native': 'sno-gpu' } }) });
   const config = cfg();
   const store = makeStore(config);
   const turns = Array.from({ length: 9 }, (_, i) => codexUser(`turn ${i} ${'x'.repeat(40_000)}`));
@@ -179,13 +190,13 @@ function firstPrompt(t: TestContext, mode: string, consent: string, rows: Record
 }
 
 test('the first-prompt lookup reaches the cloud only when its cell is sno-gpu and consent is full', t => {
-  const sent = firstPrompt(t, 'agent-native', 'full');
+  const sent = firstPrompt(t, 'agent-native', 'full', { R4: { 'agent-native': 'sno-gpu' } });
   const answer = sent.prompt('s1');
   assert.equal(answer.status, 0, answer.stderr);
   assert.match(answer.stdout, /read the compiler error/);
   assert.equal(sent.sent(), 1);
-  for (const [name, args] of [['local-first mode', ['local-first', 'full']], ['metadata-only consent', ['agent-native', 'metadata-only']],
-    ['cell off', ['agent-native', 'full', { R4: { 'local-first': 'off', 'agent-native': 'off', 'rem-enhanced': 'off' } }]]] as const) {
+  for (const [name, args] of [['local-first mode', ['local-first', 'full']], ['agent-native default', ['agent-native', 'full']],
+    ['metadata-only consent', ['agent-native', 'metadata-only', { R4: { 'agent-native': 'sno-gpu' } }]]] as const) {
     const blocked = firstPrompt(t, args[0], args[1], args.length === 3 ? args[2] : {});
     const first = blocked.prompt('s1');
     assert.equal(first.status, 0, `${name}: the prompt is never blocked`);
