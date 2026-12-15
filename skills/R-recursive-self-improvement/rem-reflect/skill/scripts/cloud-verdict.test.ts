@@ -164,7 +164,8 @@ console.log(JSON.stringify({schema_version:1,judgment_id:args[2],verdict:args[3]
 `, { mode: 0o755 });
   const before = { PATH: process.env.PATH, SNO_PROFILE_DIR: process.env.SNO_PROFILE_DIR,
     REM_REQUEST_CAPTURE: process.env.REM_REQUEST_CAPTURE, REM_NATIVE_REQUEST: process.env.REM_NATIVE_REQUEST };
-  Object.assign(process.env, { PATH: `${bin}:${process.env.PATH ?? ''}`, SNO_PROFILE_DIR: writeStationSettings('agent-native'),
+  Object.assign(process.env, { PATH: `${bin}:${process.env.PATH ?? ''}`,
+    SNO_PROFILE_DIR: writeStationSettings('agent-native', { R3: { 'agent-native': 'sno-gpu' } }),
     REM_REQUEST_CAPTURE: capture, REM_NATIVE_REQUEST: request });
   t.after(() => { for (const [key, value] of Object.entries(before)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
   const result = run(store, new Date('2026-09-21T00:00:00Z'), 'u', new FixtureBackend());
