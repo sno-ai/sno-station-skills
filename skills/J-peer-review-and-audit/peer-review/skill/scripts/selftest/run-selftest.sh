@@ -821,6 +821,24 @@ REP
 }
 check "findings are recorded per file; a repeat updates the row, not a new one" case_findings
 
+case_findings_record_unknown_option() {
+    local store="$ROOT/record.jsonl" rep="$ROOT/record.md" out="$ROOT/record.out" err="$ROOT/record.err" rc=0
+    printf '%s\n' '- [high] Retry replays the write (src/queue.ts:12)' > "$rep" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
+    [[ -s "$store" ]] || return 1
+    cp -- "$store" "$store.before" || return 1
+
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --rnu r1 >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< "review-findings record: unknown option '--rnu'"; then
+        printf 'record --rnu r1: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        return 1
+    fi
+    cmp -s "$store" "$store.before" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" --run r1 --scope --x >/dev/null 2>&1
+}
+check "record rejects unknown options without changing findings and accepts --x as a scope value" case_findings_record_unknown_option
+
 case_findings_bad_limit() {
     local store="$ROOT/findings.jsonl" out="$ROOT/limit.out" err="$ROOT/limit.err" limit rc failed=0
     for limit in abc -1 1.5; do
