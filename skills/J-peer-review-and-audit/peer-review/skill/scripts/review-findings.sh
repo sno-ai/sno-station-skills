@@ -158,9 +158,9 @@ if cmd == "record":
         if name in args:
             i = args.index(name)
             flagged.add(i); flagged.add(i + 1)
-    for i, a in enumerate(args):
-        if i not in flagged and a.startswith("--"):
-            print(f"review-findings record: unknown option '{a}'", file=sys.stderr); sys.exit(2)
+    for i, name in enumerate(args):
+        if i not in flagged and name.startswith("--") and name not in ("--run", "--scope", "--kind", "--date"):
+            print(f"review-findings record: unknown option '{name}'", file=sys.stderr); sys.exit(2)
     reports = [a for i, a in enumerate(args) if i not in flagged and not a.startswith("--")]
     if not reports:
         print("review-findings record: needs at least one report file", file=sys.stderr); sys.exit(2)
