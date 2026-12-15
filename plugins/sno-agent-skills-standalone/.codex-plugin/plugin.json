@@ -1,6 +1,6 @@
 {
   "name": "sno-agent-skills-standalone",
-  "version": "1.0.202612122350",
+  "version": "1.0.202612150201",
   "description": "Twelve skills from Sno Agent Skills for review, intent checks, end-to-end triage, work briefs, Shell, TypeScript, Python and Rust coding, and test writing that run without Sno Station programs or hooks.",
   "author": {
     "name": "Sno Agent Skills contributors",
