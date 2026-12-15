@@ -17,7 +17,9 @@ import {
 
 function environment(t: TestContext, mode: string): string {
   const before = { ...process.env };
-  const profile = writeStationSettings(mode);
+  const profile = writeStationSettings(mode, mode === 'agent-native' ? {
+    R3: { 'agent-native': 'sno-gpu' }, R5: { 'agent-native': 'off' },
+  } : {});
   const bin = tmp('allowance-bin');
   process.env.SNO_PROFILE_DIR = profile;
   process.env.SNO_IDENTITY_PATH = join(profile, 'explicit-identity.json');
