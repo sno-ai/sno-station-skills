@@ -837,18 +837,31 @@ case_findings_bad_limit() {
 }
 check "list rejects invalid limits and --limit 1 prints one finding" case_findings_bad_limit
 
-case_findings_bad_status_severity() {
-    local store="$ROOT/findings.jsonl" out="$ROOT/badval.out" err="$ROOT/badval.err" rc
-    rc=0; FINDINGS_FILE="$store" bash "$FINDINGS" list --status acepted >"$out" 2>"$err" || rc=$?
-    [[ "$rc" -eq 2 && ! -s "$out" ]] && cmp -s - "$err" <<< "review-findings list: bad status 'acepted'" ||
-        { printf 'list --status acepted: expected exit 2, got exit %s\n' "$rc" >&2; return 1; }
-    rc=0; FINDINGS_FILE="$store" bash "$FINDINGS" list --severity hgih >"$out" 2>"$err" || rc=$?
-    [[ "$rc" -eq 2 && ! -s "$out" ]] && cmp -s - "$err" <<< "review-findings list: bad severity 'hgih'" ||
-        { printf 'list --severity hgih: expected exit 2, got exit %s\n' "$rc" >&2; return 1; }
+case_findings_bad_filter() {
+    local store="$ROOT/findings-filter.jsonl" rep="$ROOT/filter.md" out="$ROOT/filter.out" err="$ROOT/filter.err"
+    local rc=0 failed=0
+    printf '%s\n' '- [high] Missing row (src/list.ts:1)' > "$rep" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
+
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --status acepted >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< "review-findings list: bad status 'acepted'"; then
+        printf 'list --status acepted: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        failed=1
+    fi
+    rc=0
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --severity hgih >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< "review-findings list: bad severity 'hgih'"; then
+        printf 'list --severity hgih: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        failed=1
+    fi
     FINDINGS_FILE="$store" bash "$FINDINGS" list --status undecided >"$out" || return 1
-    grep -Eq '^[[:xdigit:]]{12} ' "$out"
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 ]] || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --severity high >"$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 && "$failed" -eq 0 ]]
 }
-check "list rejects a mistyped --status or --severity and still lists --status undecided" case_findings_bad_status_severity
+check "list rejects unknown status and severity values and prints one finding for each valid filter" case_findings_bad_filter
 
 case_findings_unknown_option() {
     local store="$ROOT/findings.jsonl" out="$ROOT/unknown.out" err="$ROOT/unknown.err" rc=0

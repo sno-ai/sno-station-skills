@@ -212,10 +212,10 @@ elif cmd == "list":
             print(f"review-findings list: unknown option '{name}'", file=sys.stderr); sys.exit(2)
     rows = load()
     st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
-    # A mistyped value would match nothing and read as "nothing in that state".
     if st and st not in ("accepted", "rejected", "superseded", "undecided"):
         print(f"review-findings list: bad status '{st}'", file=sys.stderr); sys.exit(2)
-    if sv and sv not in ("critical", "high", "medium", "low"):
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    if sv and sv not in order:
         print(f"review-findings list: bad severity '{sv}'", file=sys.stderr); sys.exit(2)
     raw_limit = opt("--limit") or "0"
     if not raw_limit.isdecimal():
@@ -224,7 +224,6 @@ elif cmd == "list":
     if st: rows = [r for r in rows if r.get("status") == st]
     if fl: rows = [r for r in rows if fl in r.get("file", "")]
     if sv: rows = [r for r in rows if r.get("severity") == sv]
-    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     rows.sort(key=lambda r: (order.get(r.get("severity"), 9), -r.get("times_seen", 1)))
     if limit: rows = rows[:limit]
     if not rows:
