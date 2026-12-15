@@ -9,7 +9,8 @@
 # Usage: join-talk.sh [<address>] [--name <display>]
 #   <address>  explicit address; default <call-name>.agent@<host>
 #   --name     display name; default <repo>
-# Stdout: exactly one line, `joined <address>`. Everything else is stderr.
+# Stdout: on a join, exactly one line, `joined <address>`. Everything else is stderr,
+#         except --help, which prints this text to stdout.
 # Exit:  0 joined (or already joined from this terminal) · 2 usage · 3 no discoverable
 #        terminal identity · 4 `sno`, `jq` or `flock` is missing · the runtime's own status
 #        when init or register refuse.
@@ -35,7 +36,7 @@ while (($# > 0)); do
       shift 2
       ;;
     -h | --help)
-      sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+      sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*)
