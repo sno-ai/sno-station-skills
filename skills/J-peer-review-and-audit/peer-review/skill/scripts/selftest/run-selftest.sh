@@ -877,24 +877,24 @@ case_findings_unknown_option() {
 check "list rejects an unknown option and --status undecided --limit 1 prints one finding" case_findings_unknown_option
 
 case_findings_record_unreadable() {
-    local store="$ROOT/findings-unreadable.jsonl" rep="$ROOT/report-ok.md" missing="$ROOT/no-such-report.md"
-    local out="$ROOT/unreadable.out" err="$ROOT/unreadable.err" before="$ROOT/unreadable.before" rc=0
-    printf -- '- [high] Reorder drops archived rows (src/list.ts:61-66, confidence 0.87)\n' > "$rep"
+    local store="$ROOT/unreadable.jsonl" rep="$ROOT/readable.md" missing="$ROOT/missing.md" clean="$ROOT/clean.md"
+    local out="$ROOT/unreadable.out" err="$ROOT/unreadable.err" rc=0
+    printf '%s\n' '- [high] Retry repeats the write (src/queue.ts:12)' > "$rep" || return 1
     FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
-    cp "$store" "$before"
-    # one readable and one missing report: nothing is recorded, the missing one is named, exit 1
+    grep -Fq 'Retry repeats the write' "$store" || return 1
+    cp -- "$store" "$store.before" || return 1
+
     FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" "$missing" >"$out" 2>"$err" || rc=$?
     if [[ "$rc" -ne 1 || -s "$out" ]] ||
         ! cmp -s - "$err" <<< "review-findings record: cannot read $missing"; then
-        printf 'record with a missing report: expected exit 1 and one stderr line, got exit %s\n' "$rc" >&2
+        printf 'record with a missing report: expected a read error (exit 1), got exit %s\n' "$rc" >&2
         return 1
     fi
-    cmp -s "$before" "$store" || { printf 'record changed the findings file\n' >&2; return 1; }
-    # a readable report with no findings in it still succeeds
-    printf '# Review\n\nNo findings.\n' > "$ROOT/report-empty.md"
-    FINDINGS_FILE="$store" bash "$FINDINGS" record "$ROOT/report-empty.md" >/dev/null 2>&1
+    cmp -s "$store.before" "$store" || return 1
+    printf 'Findings: none\n' > "$clean" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$clean" >/dev/null 2>&1
 }
-check "record refuses a report it cannot read and leaves the findings file untouched" case_findings_record_unreadable
+check "record refuses an unreadable report without changing findings and accepts a clean report" case_findings_record_unreadable
 
 # ---- 17. a ruling sticks, and only settled rulings are replayed, bounded ----
 case_findings_status() {
