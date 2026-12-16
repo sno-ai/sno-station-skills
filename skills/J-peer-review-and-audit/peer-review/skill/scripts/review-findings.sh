@@ -219,6 +219,8 @@ elif cmd == "list":
     for name in args[::2]:
         if name not in ("--status", "--file", "--severity", "--limit"):
             print(f"review-findings list: unknown option '{name}'", file=sys.stderr); sys.exit(2)
+    if len(args) % 2:
+        print(f"review-findings list: {args[-1]} needs a value", file=sys.stderr); sys.exit(2)
     rows = load()
     st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
     if st and st not in ("accepted", "rejected", "superseded", "undecided"):

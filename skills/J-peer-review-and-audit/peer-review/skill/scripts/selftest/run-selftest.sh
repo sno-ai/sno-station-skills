@@ -894,6 +894,27 @@ case_findings_unknown_option() {
 }
 check "list rejects an unknown option and --status undecided --limit 1 prints one finding" case_findings_unknown_option
 
+case_findings_list_missing_value() {
+    local store="$ROOT/missing-value.jsonl" rep="$ROOT/missing-value.md"
+    local out="$ROOT/missing-value.out" err="$ROOT/missing-value.err" option rc failed=0
+    printf '%s\n' '- [high] Missing row (src/list.ts:1)' > "$rep" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
+
+    for option in --status --file --severity --limit; do
+        rc=0
+        FINDINGS_FILE="$store" bash "$FINDINGS" list "$option" >"$out" 2>"$err" || rc=$?
+        if [[ "$rc" -ne 2 || -s "$out" ]] ||
+            ! cmp -s - "$err" <<< "review-findings list: $option needs a value"; then
+            printf 'list %s: expected usage error (exit 2), got exit %s\n' "$option" "$rc" >&2
+            failed=1
+        fi
+    done
+    FINDINGS_FILE="$store" bash "$FINDINGS" list --file "" >"$out" || return 1
+    grep -Fq 'Missing row' "$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 && "$failed" -eq 0 ]]
+}
+check "list rejects missing option values and accepts an empty file filter" case_findings_list_missing_value
+
 case_findings_record_unreadable() {
     local store="$ROOT/unreadable.jsonl" rep="$ROOT/readable.md" missing="$ROOT/missing.md" clean="$ROOT/clean.md"
     local out="$ROOT/unreadable.out" err="$ROOT/unreadable.err" rc=0
