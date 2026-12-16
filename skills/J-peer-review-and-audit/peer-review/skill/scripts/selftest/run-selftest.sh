@@ -894,27 +894,26 @@ case_findings_unknown_option() {
 }
 check "list rejects an unknown option and --status undecided --limit 1 prints one finding" case_findings_unknown_option
 
-case_findings_option_without_value() {
-    local store="$ROOT/findings-novalue.jsonl" rep="$ROOT/novalue.md" out="$ROOT/novalue.out" err="$ROOT/novalue.err"
-    local opt rc failed=0
-    printf '%s\n' '- [high] Token is logged (src/a.py:1-2)' > "$rep" || return 1
+case_findings_list_missing_value() {
+    local store="$ROOT/missing-value.jsonl" rep="$ROOT/missing-value.md"
+    local out="$ROOT/missing-value.out" err="$ROOT/missing-value.err" option rc failed=0
+    printf '%s\n' '- [high] Missing row (src/list.ts:1)' > "$rep" || return 1
     FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
-    for opt in --status --file --severity --limit; do
+
+    for option in --status --file --severity --limit; do
         rc=0
-        FINDINGS_FILE="$store" bash "$FINDINGS" list "$opt" >"$out" 2>"$err" || rc=$?
+        FINDINGS_FILE="$store" bash "$FINDINGS" list "$option" >"$out" 2>"$err" || rc=$?
         if [[ "$rc" -ne 2 || -s "$out" ]] ||
-            ! cmp -s - "$err" <<< "review-findings list: $opt needs a value"; then
-            printf 'list %s with no value: expected usage error (exit 2), got exit %s\n' "$opt" "$rc" >&2
+            ! cmp -s - "$err" <<< "review-findings list: $option needs a value"; then
+            printf 'list %s: expected usage error (exit 2), got exit %s\n' "$option" "$rc" >&2
             failed=1
         fi
     done
-    # an empty string is still a value, and a filter with a value still works
     FINDINGS_FILE="$store" bash "$FINDINGS" list --file "" >"$out" || return 1
-    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 && "$failed" -eq 0 ]] || return 1
-    FINDINGS_FILE="$store" bash "$FINDINGS" list --status undecided --limit 1 >"$out" || return 1
-    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 ]]
+    grep -Fq 'Missing row' "$out" || return 1
+    [[ "$(grep -Ec '^[[:xdigit:]]{12} ' "$out")" -eq 1 && "$failed" -eq 0 ]]
 }
-check "list rejects an option given last with no value, and still takes an empty string as a value" case_findings_option_without_value
+check "list rejects missing option values and accepts an empty file filter" case_findings_list_missing_value
 
 case_findings_record_unreadable() {
     local store="$ROOT/unreadable.jsonl" rep="$ROOT/readable.md" missing="$ROOT/missing.md" clean="$ROOT/clean.md"

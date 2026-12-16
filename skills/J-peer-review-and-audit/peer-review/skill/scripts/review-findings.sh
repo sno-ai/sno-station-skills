@@ -220,7 +220,6 @@ elif cmd == "list":
         if name not in ("--status", "--file", "--severity", "--limit"):
             print(f"review-findings list: unknown option '{name}'", file=sys.stderr); sys.exit(2)
     if len(args) % 2:
-        # every option is a name and a value, so an odd count means the last name has none
         print(f"review-findings list: {args[-1]} needs a value", file=sys.stderr); sys.exit(2)
     rows = load()
     st, fl, sv = opt("--status"), opt("--file"), opt("--severity")
