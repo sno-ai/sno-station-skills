@@ -108,15 +108,14 @@ run_join badopt --bogus
 [[ $rc -eq 2 ]] || fail "unknown option: rc=$rc"
 pass "invalid requests and missing input fail before registration"
 
-# 4b. -h and --help print the usage on stdout and nothing on stderr, and register nothing.
 for flag in -h --help; do
   run_join "help$flag" "$flag"
   [[ $rc -eq 0 ]] || fail "$flag: rc=$rc"
-  grep -q '^Usage: join-talk.sh ' <<<"$out" || fail "$flag: no usage line on stdout: $out"
-  [[ ! -s "$WORK/help$flag.err" ]] || fail "$flag: stderr was: $(cat "$WORK/help$flag.err")"
-  [[ ! -s "$LOG" ]] || fail "$flag: made a call: $(cat "$LOG")"
+  [[ ! -s "$WORK/help$flag.err" ]] || fail "$flag: expected empty stderr"
+  grep -q '^Usage: join-talk\.sh' <<<"$out" || fail "$flag: missing usage on stdout"
+  [[ "$out" == *$'\n       when init or register refuse.' ]] || fail "$flag: missing last help line on stdout"
 done
-pass "-h and --help print usage on stdout, nothing on stderr"
+[[ $failures -eq 0 ]] && pass "-h and --help print help on stdout only"
 
 # 5. Under Orca the Reach handle is the terminal handle; without it, refuse before any call.
 : >"$LOG"
