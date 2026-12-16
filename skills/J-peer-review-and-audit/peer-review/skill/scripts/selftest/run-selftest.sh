@@ -839,6 +839,32 @@ case_findings_record_unknown_option() {
 }
 check "record rejects unknown options without changing findings and accepts --x as a scope value" case_findings_record_unknown_option
 
+case_findings_record_bad_date() {
+    local store="$ROOT/date.jsonl" rep="$ROOT/date.md" out="$ROOT/date.out" err="$ROOT/date.err"
+    local date rc failed=0
+    local -a args
+    printf '%s\n' '- [high] Retry replays the write (src/queue.ts:12)' > "$rep" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
+    [[ -s "$store" ]] || return 1
+    cp -- "$store" "$store.before" || return 1
+
+    for date in yesterday 12/01/2026 "" missing; do
+        args=(--date)
+        [[ "$date" == missing ]] || args+=("$date")
+        rc=0
+        FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" "${args[@]}" >"$out" 2>"$err" || rc=$?
+        if [[ "$rc" -ne 2 || -s "$out" ]] ||
+            ! cmp -s - "$err" <<< 'review-findings record: --date needs YYYY-MM-DD' ||
+            ! cmp -s "$store" "$store.before"; then
+            printf 'record --date %q: expected exit 2 and unchanged findings, got exit %s\n' "$date" "$rc" >&2
+            failed=1
+        fi
+    done
+    FINDINGS_FILE="$ROOT/dated.jsonl" bash "$FINDINGS" record "$rep" --date 2026-12-01 >/dev/null 2>&1 || return 1
+    grep -Fq '"first_seen": "2026-12-01"' "$ROOT/dated.jsonl" && [[ "$failed" -eq 0 ]]
+}
+check "record rejects invalid or missing dates without changing findings and stores a valid date" case_findings_record_bad_date
+
 case_findings_bad_limit() {
     local store="$ROOT/findings.jsonl" out="$ROOT/limit.out" err="$ROOT/limit.err" limit rc failed=0
     for limit in abc -1 1.5; do
