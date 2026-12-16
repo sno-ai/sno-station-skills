@@ -971,6 +971,25 @@ case_findings_prior_no_file() {
 }
 check "prior requires a file and prints nothing for a file with no ruling" case_findings_prior_no_file
 
+case_findings_set_empty_prefix() {
+    local store="$ROOT/findings-set.jsonl" rep="$ROOT/set.md" out="$ROOT/set.out" err="$ROOT/set.err" rc=0 id
+    printf '%s\n' '- [high] Retry replays the write (src/queue.ts:12)' > "$rep" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" record "$rep" >/dev/null 2>&1 || return 1
+    id="$(jq -ser 'select(length == 1 and .[0].status == "undecided") | .[0].id' "$store")" || return 1
+    cp -- "$store" "$store.before" || return 1
+
+    FINDINGS_FILE="$store" bash "$FINDINGS" set "" accepted >"$out" 2>"$err" || rc=$?
+    if [[ "$rc" -ne 2 || -s "$out" ]] ||
+        ! cmp -s - "$err" <<< 'review-findings set: needs <id-prefix> <status> [note]'; then
+        printf 'set with an empty prefix: expected usage error (exit 2), got exit %s\n' "$rc" >&2
+        return 1
+    fi
+    cmp -s "$store.before" "$store" || return 1
+    FINDINGS_FILE="$store" bash "$FINDINGS" set "${id:0:6}" accepted >/dev/null 2>&1 || return 1
+    jq -se --arg id "$id" 'length == 1 and .[0].id == $id and .[0].status == "accepted"' "$store" >/dev/null
+}
+check "set rejects an empty prefix without changing findings and accepts a real prefix" case_findings_set_empty_prefix
+
 # ---- 18. a successful review files its own findings, unprompted -------------
 case_findings_wired() {
     local store="$ROOT/findings-wired.jsonl"

@@ -247,7 +247,7 @@ elif cmd == "list":
     print(f"\n{undecided} finding(s) still undecided — `review-findings.sh set <id> <accepted|rejected|superseded>`")
 
 elif cmd == "set":
-    if len(args) < 2:
+    if len(args) < 2 or not args[0]:
         print("review-findings set: needs <id-prefix> <status> [note]", file=sys.stderr); sys.exit(2)
     prefix, status = args[0], args[1]
     note = " ".join(args[2:])
