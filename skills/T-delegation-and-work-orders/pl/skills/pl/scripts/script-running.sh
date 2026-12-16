@@ -41,6 +41,11 @@ EOF
 
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
+  -*)
+    printf 'script-running.sh: unknown argument %q\n' "$1" >&2
+    usage >&2
+    exit 2
+    ;;
 esac
 
 TARGET="${1:-}"

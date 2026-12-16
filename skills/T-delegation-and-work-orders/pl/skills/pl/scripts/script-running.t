@@ -92,6 +92,14 @@ check "no script name is a usage error" exits_with 2
 check "an unknown flag is a usage error" exits_with 2 victim.sh --nope
 check "--arg with no value is a usage error" exits_with 2 victim.sh --arg
 check "--help exits 0" run_check --help
+unknown_first_arg() {
+  local got=0
+  bash "$CHECK" "$1" >"$root/out" 2>"$root/err" || got=$?
+  [ "$got" = 2 ] && [ ! -s "$root/out" ] &&
+    [ "$(head -n 1 "$root/err")" = "script-running.sh: unknown argument $1" ]
+}
+check "--bogus as the first argument is unknown" unknown_first_arg --bogus
+check "--arg as the first argument is unknown" unknown_first_arg --arg
 
 # 9. the checker never counts itself, even when it is the script being asked about
 check "the checker does not match its own process" exits_with 1 script-running.sh
