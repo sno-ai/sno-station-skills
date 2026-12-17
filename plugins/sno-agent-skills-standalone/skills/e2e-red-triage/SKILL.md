@@ -23,6 +23,8 @@ failure with a clear cause, fix it and move on; this is not the ceremony for an 
 This is the residual after the gate has done its work — a small fraction, and one
 that shrinks every time move 3 is honoured.
 
+If the repository uses the optional agent-qa binding, apply its verdict/identity and incomplete-handoff checks from the sibling `e2e-environment-preflight/references/agent-qa/README.md`. A healed, skipped, missing or unreadable native outcome is never silently converted into passed acceptance coverage.
+
 ## Why this needs its own protocol
 
 The preflight handles the failures somebody could enumerate in advance. What is left is the class
