@@ -190,6 +190,29 @@ if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
     exit 1
 fi
 
+# An option given first is refused before the Linux and tool checks (only sed is on PATH here),
+# and a plain service name still goes on to those checks as before.
+for flag in --bogus --execute; do
+    status=0
+    PATH="$test_dir/bin" "$BASH" "$selftest_dir/../docker-env-doctor.sh" "$flag" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "docker-env-doctor: unknown option $flag; usage: docker-env-doctor.sh <service> [--want start|restart | --execute]"; then
+        printf 'docker-env-doctor.sh %s: expected exit 2, empty stdout and only the unknown-option line on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+status=0
+PATH="$test_dir/bin" "$BASH" "$selftest_dir/../docker-env-doctor.sh" web \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+last="$(tail -n 1 -- "$test_dir/stderr")"
+if [[ "$status" -ne 2 || -s "$test_dir/stdout" || "$last" != 'docker-env-doctor: '* || "$last" == *'unknown option'* ]]; then
+    printf 'docker-env-doctor.sh web: expected the service name to pass on to the Linux and tool checks, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stderr" >&2
+    exit 1
+fi
+
 for flag in --journey --grace-mins --stall-mins --max-hours --gpus --tick-secs; do
     status=0
     HOME="$test_dir/home" bash "$selftest_dir/../gpu-watch.sh" "$flag" \
