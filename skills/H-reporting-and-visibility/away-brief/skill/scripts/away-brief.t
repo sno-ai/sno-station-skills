@@ -115,6 +115,12 @@ status="$(run run --since banana --repo "$repo")"; [[ "$status" == 2 ]] || fail 
 status="$(run run --since '' --repo "$repo")"
 [[ "$status" == 2 && ! -s "$root/out" ]] && grep -Fxq 'away-brief: cannot read --since  (use 12h, 2d, 30m or a date)' "$root/err" ||
     fail "an empty --since prints only the error on stderr and exits 2 (got $status)"
+status="$(run run --since ' ' --repo "$repo")"
+[[ "$status" == 2 && ! -s "$root/out" ]] && grep -q '^away-brief: cannot read --since' "$root/err" ||
+    fail "a --since of only spaces prints only the error on stderr and exits 2 (got $status)"
+status="$(run run --since $'\t' --repo "$repo")"
+[[ "$status" == 2 && ! -s "$root/out" ]] && grep -q '^away-brief: cannot read --since' "$root/err" ||
+    fail "a --since of only tabs prints only the error on stderr and exits 2 (got $status)"
 ok 'usage: no arguments and --help exit 0, wrong input exits 2'
 for mode in run mark; do
     for option in --since --repo --charters --as; do
