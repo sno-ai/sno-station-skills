@@ -17,17 +17,20 @@
 # commit and whether it said what it was waiting for. Read those before acting.
 #
 # usage: exec-tree-check.sh <work-or-executor-pattern>
-# exit 0 = real work · 2 = only keepalive shells · 3 = no process at all
+# exit 0 = real work · 2 = only keepalive shells · 3 = no process at all · 64 = no pattern · 69 = needs Linux with pgrep and pstree
 set -u
 case "${1:-}" in
   -h|--help)
     sed -n '1d; /^set -u$/q; s/^# \{0,1\}//p' < "$0"
     exit 0 ;;
+  '')
+    printf '%s\n' 'usage: exec-tree-check.sh <work-or-executor-pattern>' >&2
+    exit 64 ;;
 esac
 if [ ! -d /proc/$$ ] || ! command -v pgrep >/dev/null 2>&1 || ! command -v pstree >/dev/null 2>&1; then
   echo "exec-tree-check: requires Linux (/proc) with pgrep and pstree installed" >&2; exit 69
 fi
-pat="${1:?usage: exec-tree-check.sh <pattern>}"
+pat="$1"
 
 # every ancestor of this script, so neither it nor the shell that launched it can match
 declare -A skip=()
