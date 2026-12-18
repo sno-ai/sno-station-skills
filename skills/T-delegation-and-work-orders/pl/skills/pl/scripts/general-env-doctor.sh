@@ -57,7 +57,7 @@ secret_value() {
 
 cmd_secret() {
   local q="${1:-}"
-  [ -n "$q" ] || { say "usage: general-env-doctor.sh secret <NAME>"; exit 2; }
+  [ -n "$q" ] || { say "usage: general-env-doctor.sh secret <NAME>" >&2; exit 2; }
   if [[ $q =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && [ -n "${!q:-}" ]; then
     pass "secret '$q' is already exported in this shell (value not shown)"
     return
