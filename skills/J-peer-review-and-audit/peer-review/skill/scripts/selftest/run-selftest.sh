@@ -865,6 +865,13 @@ case_findings_record_bad_date() {
 }
 check "record rejects invalid or missing dates without changing findings and stores a valid date" case_findings_record_bad_date
 
+case_findings_record_refused_creates_nothing() {
+    local dir="$ROOT/never-recorded" rc=0
+    FINDINGS_FILE="$dir/findings.jsonl" bash "$FINDINGS" record --date yesterday >/dev/null 2>&1 || rc=$?
+    [[ "$rc" -eq 2 && ! -e "$dir" ]]
+}
+check "a refused record leaves no findings file or folder behind" case_findings_record_refused_creates_nothing
+
 case_findings_bad_limit() {
     local store="$ROOT/findings.jsonl" out="$ROOT/limit.out" err="$ROOT/limit.err" limit rc failed=0
     for limit in abc -1 1.5; do
