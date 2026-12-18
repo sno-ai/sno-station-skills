@@ -127,4 +127,11 @@ grep -Fxq 'fixture-cargo' "$HOME/cargo-token"
 grep -Fxq 'environment OK (no FAIL)' "$root/out"
 ! grep -Eq 'fixture-(github|npm|cargo)' "$root/out"
 [[ ! -s "$root/err" ]]
-printf 'ok 8 - configured credential repairs persist the supplied tokens\n1..8\n'
+printf 'ok 8 - configured credential repairs persist the supplied tokens\n'
+
+rc=0
+bash "$scripts_dir/general-env-doctor.sh" secret >"$root/out" 2>"$root/err" || rc=$?
+[[ "$rc" == 2 ]]
+[[ ! -s "$root/out" ]]
+grep -Fxq 'usage: general-env-doctor.sh secret <NAME>' "$root/err"
+printf 'ok 9 - secret without a name writes usage to stderr and exits 2\n1..9\n'
