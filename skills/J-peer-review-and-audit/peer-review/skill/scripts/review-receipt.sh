@@ -39,11 +39,11 @@ case "$since" in
     today) since_date="$(date +%F)" ;;
     all)   since_date="0000-00-00" ;;
     [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
-        if ! python3 -c 'import datetime, sys; datetime.date.fromisoformat(sys.argv[1])' "\$since" 2>/dev/null; then
+        if ! python3 -c 'import datetime, sys; datetime.date.fromisoformat(sys.argv[1])' "$since" 2>/dev/null; then
             echo "review-receipt: --since needs YYYY-MM-DD, today or all" >&2
             exit 2
         fi
-        since_date="\$since" ;;
+        since_date="$since" ;;
     *)     echo "review-receipt: --since needs YYYY-MM-DD, today or all" >&2; exit 2 ;;
 esac
 
