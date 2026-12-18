@@ -40,7 +40,7 @@ sed_i() { sed "$1" "$2" >"$2.new" && mv -- "$2.new" "$2"; }
 check() { # name expected-prefix actual
   if [[ "$3" == "$2"* ]]; then printf 'PASS %s\n' "$1"; else printf 'FAIL %s: got %q\n' "$1" "$3"; fail=1; fi
 }
-for script in "$WATCH" "$PREFLIGHT"; do
+for script in "$WATCH" "$PREFLIGHT" "$SKILL/scripts/rotate-agent-switch" "$SKILL/scripts/rotate-agent-answer-provider"; do
   name="${script##*/}"
   if out=$("$script" --help 2>"$TMP/help.err"); then rc=0; else rc=$?; fi
   check "$name --help exits 0" "0" "$rc"
