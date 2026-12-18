@@ -2,8 +2,9 @@
 # Read the provider of one answered turn, never the session's configured fallback.
 set -Eeuo pipefail
 usage() {
-  printf 'usage: rotate-agent-answer-provider --agent hermes|openclaw [--seat <address> --receipt <REACH-RECEIPT-id> | --seat <address> --latest | --session <id> | --session-key <key>] [--with-model]\n' >&2
-  exit "${1:-2}"
+  local status="${1:-2}"
+  printf 'usage: rotate-agent-answer-provider --agent hermes|openclaw [--seat <address> --receipt <REACH-RECEIPT-id> | --seat <address> --latest | --session <id> | --session-key <key>] [--with-model]\n' >&"$((status == 0 ? 1 : 2))"
+  exit "$status"
 }
 AGENT='' SEAT='' RECEIPT='' SESSION='' SESSION_KEY='' LATEST=false WITH_MODEL=false
 while (( $# )); do

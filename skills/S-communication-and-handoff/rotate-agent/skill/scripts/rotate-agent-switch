@@ -3,8 +3,9 @@
 set -Eeuo pipefail
 START=$SECONDS
 usage() {
-  printf 'usage: rotate-agent-switch --agent hermes --seat <address> --model <M> --provider <P> --original-model <O> --original-provider <OP>\n' >&2
-  exit "${1:-2}"
+  local status="${1:-2}"
+  printf 'usage: rotate-agent-switch --agent hermes --seat <address> --model <M> --provider <P> --original-model <O> --original-provider <OP>\n' >&"$((status == 0 ? 1 : 2))"
+  exit "$status"
 }
 AGENT='' SEAT='' MODEL='' PROVIDER='' ORIGINAL_MODEL='' ORIGINAL_PROVIDER=''
 while (( $# )); do
