@@ -101,7 +101,7 @@ utc_from_epoch() { # <epoch seconds>
 if [[ "$SINCE" =~ ^([0-9]+)([mhd])$ ]]; then
   cutoff="$(utc_ago "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")"
 else
-  cutoff="$(utc_at "$SINCE")" || { printf 'catch-report: cannot read --since %s (use 7d, 12h, 30m or a date)\n' "$SINCE" >&2; exit 2; }
+  [[ -n "$SINCE" ]] && cutoff="$(utc_at "$SINCE")" || { printf 'catch-report: cannot read --since %s (use 7d, 12h, 30m or a date)\n' "$SINCE" >&2; exit 2; }
 fi
 cutoff_day="${cutoff%%T*}"
 

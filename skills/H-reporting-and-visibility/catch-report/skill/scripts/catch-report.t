@@ -45,6 +45,9 @@ status="$(run)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] ||
 status="$(run --help)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] || fail '--help prints usage and exits 0'
 status="$(run run --nope)"; [[ "$status" == 2 ]] || fail 'an unknown option exits 2'
 status="$(run run --since banana --stats "$root/stats.jsonl" --findings "$root/findings.jsonl")"; [[ "$status" == 2 ]] || fail 'an unreadable --since exits 2'
+status="$(run run --since '' --stats "$root/stats.jsonl" --findings "$root/findings.jsonl")"
+[[ "$status" == 2 && ! -s "$root/out" ]] && grep -Fxq 'catch-report: cannot read --since  (use 7d, 12h, 30m or a date)' "$root/err" ||
+    fail "an empty --since prints only the error on stderr and exits 2 (got $status)"
 ok 'usage: no arguments and --help exit 0, wrong input exits 2'
 
 for option in --since --stats --findings --limit --agent --claude-dir --codex-dir --cursor-dir --gemini-dir; do
