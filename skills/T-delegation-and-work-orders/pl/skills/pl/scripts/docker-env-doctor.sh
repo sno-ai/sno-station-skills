@@ -48,6 +48,7 @@ esac
 
 die() { echo "docker-env-doctor: $*" >&2; exit 2; }
 SVC="${1:-}"; [ -n "$SVC" ] || die "usage: docker-env-doctor.sh <service> [--want start|restart | --execute]"
+[[ "$SVC" != -* ]] || die "unknown option $SVC; usage: docker-env-doctor.sh <service> [--want start|restart | --execute]"
 # GNU grep -P, date -d, find -newermt and setsid carry its safety checks; BSD tools would
 # turn several of them into silent blanks, so other systems are refused outright.
 [ "$(uname -s)" = Linux ] || die "needs Linux with GNU grep, date, find and setsid (this host runs $(uname -s)); no verdict was given and nothing was touched"
