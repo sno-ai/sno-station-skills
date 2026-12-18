@@ -112,6 +112,9 @@ status="$(run)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] ||
 status="$(run --help)"; [[ "$status" == 0 && "$(head -n1 "$root/out")" == usage:* ]] || fail '--help prints usage and exits 0'
 status="$(run run --nope)"; [[ "$status" == 2 ]] || fail 'an unknown option exits 2'
 status="$(run run --since banana --repo "$repo")"; [[ "$status" == 2 ]] || fail 'an unreadable --since exits 2'
+status="$(run run --since '' --repo "$repo")"
+[[ "$status" == 2 && ! -s "$root/out" ]] && grep -Fxq 'away-brief: cannot read --since  (use 12h, 2d, 30m or a date)' "$root/err" ||
+    fail "an empty --since prints only the error on stderr and exits 2 (got $status)"
 ok 'usage: no arguments and --help exit 0, wrong input exits 2'
 for mode in run mark; do
     for option in --since --repo --charters --as; do
