@@ -62,10 +62,18 @@ for p in "${scans[@]}"; do
 done
 
 # All tag lines for this slug, from every scan path. grep -r covers files and
-# directories alike; -F on the slug would lose the "#N" pattern, so the slug is
-# escaped into the regex instead.
-esc=$(printf '%s' "$slug" | sed -e 's/[][\.*^$/]/\\&/g')
-matches=$(grep -rIhoE "attempt: ${esc} #[0-9]+" -- "${scans[@]}" 2>/dev/null || true)
+# directories alike. The slug is matched as plain text (grep -F, awk index): escaping it
+# into a regex missed slugs with +, ? or ( and let them past the gate. awk then keeps the
+# "#N" that follows each "attempt: <slug> #".
+tag="attempt: $slug #"
+matches=$(grep -rIhF -e "$tag" -- "${scans[@]}" 2>/dev/null |
+  TAG="$tag" awk '{
+    s = $0; t = ENVIRON["TAG"]
+    while ((i = index(s, t)) > 0) {
+      s = substr(s, i + length(t))
+      if (match(s, /^[0-9]+/)) print t substr(s, 1, RLENGTH)
+    }
+  }' || true)
 
 highest=0
 if [[ -n "$matches" ]]; then

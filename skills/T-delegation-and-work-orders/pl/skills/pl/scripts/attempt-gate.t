@@ -101,6 +101,21 @@ EOF
 run 0 'dotted slug does not regex-match fixXy' -- count --slug 'fix.y' --scan "$maildir"
 expect_out 'dotted slug prints attempts=0' 'attempts=0'
 
+# Slugs with regex characters (+, ?, parentheses) are matched as plain text, so two recorded
+# attempts are counted and the third is refused; a slug that is only part of one is not counted.
+for special in 'login(api)' 'c++-build'; do
+    dir="$tmp/special/$special"
+    mkdir -p "$dir"
+    printf 'attempt: %s #1 — success check: true\n' "$special" >"$dir/card1"
+    printf 'attempt: %s #2 — success check: true\n' "$special" >"$dir/card2"
+    run 3 "check refuses the third attempt for $special (exit 3)" -- check --slug "$special" --scan "$dir"
+    expect_out "check prints REFUSED attempts=2 for $special" "REFUSED attempts=2 slug=$special"
+    run 0 "count reads two attempts for $special" -- count --slug "$special" --scan "$dir"
+    expect_out "count prints attempts=2 for $special" 'attempts=2'
+done
+run 0 'a slug that is only part of another is not counted' -- count --slug build --scan "$tmp/special"
+expect_out 'slug build prints attempts=0 next to c++-build' 'attempts=0'
+
 # Missing scan path is exit 65, never a silent zero (a missing path must not read as zero attempts).
 run 65 'missing scan path exits 65' -- count --slug fix-x --scan "$tmp/does-not-exist"
 
