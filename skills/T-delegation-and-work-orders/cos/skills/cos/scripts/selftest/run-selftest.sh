@@ -63,13 +63,30 @@ for flag in -h --help; do
     out="$(PATH="$tmp" "$BASH" "$tree" "$flag" 2>"$tmp/stderr")" || status=$?
     if [[ $status != 0 || -s "$tmp/stderr" || $'\n'$out == *$'\n#'* ||
         $out != 'exec-tree-check.sh — is an executor REAL WORK, or a wrapper holding a keepalive sleep?'$'\n'* ||
-        $out != *$'\n''exit 0 = real work · 2 = only keepalive shells · 3 = no process at all' ]]; then
+        $out != *$'\n''exit 0 = real work · 2 = only keepalive shells · 3 = no process at all · 64 = no pattern · 69 = needs Linux with pgrep and pstree' ]]; then
         printf 'exec-tree-check %s: unexpected help (exit %s)\nstdout: %s\nstderr: %s\n' \
             "$flag" "$status" "$out" "$(<"$tmp/stderr")" >&2
         exit 1
     fi
 done
-printf 'exec-tree-check: help checks pass\n'
+
+# No pattern, or an empty one, is a usage error (64), refused before the Linux/pgrep/pstree check:
+# PATH here has only sed, so reaching that check would exit 69 instead.
+for args in none empty; do
+    status=0
+    if [[ $args == none ]]; then
+        out="$(PATH="$tmp" "$BASH" "$tree" 2>"$tmp/stderr")" || status=$?
+    else
+        out="$(PATH="$tmp" "$BASH" "$tree" '' 2>"$tmp/stderr")" || status=$?
+    fi
+    if [[ $status != 64 || -n "$out" ||
+        $(<"$tmp/stderr") != 'usage: exec-tree-check.sh <work-or-executor-pattern>' ]]; then
+        printf 'exec-tree-check with %s pattern: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
+            "$args" "$status" "$out" "$(<"$tmp/stderr")" >&2
+        exit 1
+    fi
+done
+printf 'exec-tree-check: help and no-pattern checks pass\n'
 
 claim="$HERE/../cos-claim.sh"
 claim_failed=0
