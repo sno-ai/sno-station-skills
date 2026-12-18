@@ -64,7 +64,7 @@ done
 # All tag lines for this slug, from every scan path. grep -r covers files and
 # directories alike; -F on the slug would lose the "#N" pattern, so the slug is
 # escaped into the regex instead.
-esc=$(printf '%s' "$slug" | sed -e 's/[][\.*^$/]/\\&/g')
+esc=$(printf '%s' "$slug" | sed -e 's/[][\.*^$+?(){}|]/\\&/g')
 matches=$(grep -rIhoE "attempt: ${esc} #[0-9]+" -- "${scans[@]}" 2>/dev/null || true)
 
 highest=0

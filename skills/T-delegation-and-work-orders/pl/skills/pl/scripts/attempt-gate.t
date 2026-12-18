@@ -101,6 +101,27 @@ EOF
 run 0 'dotted slug does not regex-match fixXy' -- count --slug 'fix.y' --scan "$maildir"
 expect_out 'dotted slug prints attempts=0' 'attempts=0'
 
+# Regex punctuation in a slug is part of the literal tag.
+mkdir -p "$tmp/special-slugs"
+cat >"$tmp/special-slugs/first" <<'EOF'
+attempt: login(api) #1 — success check: true
+attempt: c++-build #1 — success check: true
+EOF
+cat >"$tmp/special-slugs/second" <<'EOF'
+> attempt: login(api) #2 — success check: true
+> attempt: c++-build #2 — success check: true
+EOF
+run 3 'parenthesized slug refuses the third attempt' -- check --slug 'login(api)' --scan "$tmp/special-slugs"
+expect_out 'parenthesized slug prints refusal' 'REFUSED attempts=2 slug=login(api)'
+run 0 'parenthesized slug count succeeds' -- count --slug 'login(api)' --scan "$tmp/special-slugs"
+expect_out 'parenthesized slug prints attempts=2' 'attempts=2'
+run 3 'plus-sign slug refuses the third attempt' -- check --slug 'c++-build' --scan "$tmp/special-slugs"
+expect_out 'plus-sign slug prints refusal' 'REFUSED attempts=2 slug=c++-build'
+run 0 'plus-sign slug count succeeds' -- count --slug 'c++-build' --scan "$tmp/special-slugs"
+expect_out 'plus-sign slug prints attempts=2' 'attempts=2'
+run 0 'slug suffix count succeeds' -- count --slug build --scan "$tmp/special-slugs"
+expect_out 'slug suffix prints attempts=0' 'attempts=0'
+
 # Missing scan path is exit 65, never a silent zero (a missing path must not read as zero attempts).
 run 65 'missing scan path exits 65' -- count --slug fix-x --scan "$tmp/does-not-exist"
 
