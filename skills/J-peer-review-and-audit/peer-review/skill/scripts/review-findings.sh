@@ -34,8 +34,10 @@ case "$cmd" in
 esac
 
 FINDINGS_FILE="${FINDINGS_FILE:-$HOME/.local/state/codex-reviews/findings.jsonl}"
-mkdir -p "$(dirname "$FINDINGS_FILE")" 2>/dev/null || true
-touch "$FINDINGS_FILE" 2>/dev/null || true
+if [ "$cmd" != record ]; then
+    mkdir -p "$(dirname "$FINDINGS_FILE")" 2>/dev/null || true
+    touch "$FINDINGS_FILE" 2>/dev/null || true
+fi
 
 python3 - "$FINDINGS_FILE" "$cmd" "$@" <<'PY'
 import hashlib, json, os, re, sys, datetime
@@ -176,6 +178,7 @@ if cmd == "record":
         sys.exit(1)
     run, scope, kind = opt("--run", ""), opt("--scope", ""), opt("--kind", "")
     default_date = opt("--date") or datetime.date.today().isoformat()
+    os.makedirs(os.path.dirname(store) or ".", exist_ok=True)
     lock = Lock(store); lock.__enter__()
     rows = load()
     by_id = {r["id"]: r for r in rows}
